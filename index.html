@@ -1,0 +1,2198 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Escalação FC — Mobile</title>
+    <style>
+        /* =====================================================================
+           RESET & VARIÁVEIS (100% CSS PURO — OFFLINE & GITHUB PAGES)
+           ===================================================================== */
+        :root {
+            --bg-app: #090d16;
+            --bg-surface: #111827;
+            --bg-card: #1a2335;
+            --bg-input: #0f172a;
+            --border-subtle: #263248;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #10b981;
+            --accent-dark: #059669;
+            --gold: #f59e0b;
+            --gold-soft: rgba(245, 158, 11, 0.16);
+            --danger: #ef4444;
+            --danger-soft: rgba(239, 68, 68, 0.14);
+            --radius-sm: 10px;
+            --radius-md: 14px;
+            --radius-lg: 20px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            background-color: #05080f;
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        button, input, select {
+            font-family: inherit;
+            color: inherit;
+            outline: none;
+        }
+
+        button {
+            cursor: pointer;
+            border: none;
+            background: none;
+        }
+
+        /* =====================================================================
+           CONTAINER PRINCIPAL (VISUAL DE APP MOBILE)
+           ===================================================================== */
+        .app-shell {
+            width: 100%;
+            max-width: 440px;
+            height: 100dvh;
+            height: 100vh;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-app);
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.65);
+        }
+
+        /* =====================================================================
+           CABEÇALHO COMPACTO
+           ===================================================================== */
+        .app-header {
+            flex-shrink: 0;
+            padding: 12px 14px 10px;
+            background: linear-gradient(180deg, #111827 0%, #0d1422 100%);
+            border-bottom: 1px solid var(--border-subtle);
+            z-index: 10;
+        }
+
+        .header-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .team-meta {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .team-name-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .team-name-input {
+            width: 100%;
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            padding: 3px 6px;
+            margin-left: -6px;
+            font-size: 17px;
+            font-weight: 800;
+            color: var(--text-main);
+            letter-spacing: -0.01em;
+            transition: border-color 0.2s, background 0.2s;
+        }
+
+        .team-name-input:focus {
+            background: var(--bg-input);
+            border-color: var(--accent);
+        }
+
+        .status-line {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 2px;
+            font-size: 11px;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            flex-shrink: 0;
+        }
+
+        .status-dot.online {
+            background: var(--accent);
+            box-shadow: 0 0 6px rgba(16, 185, 129, 0.7);
+        }
+
+        .status-dot.syncing {
+            background: var(--gold);
+        }
+
+        .rating-badge {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            background: var(--gold-soft);
+            border: 1px solid rgba(245, 158, 11, 0.35);
+            padding: 6px 10px;
+            border-radius: 12px;
+        }
+
+        .rating-value {
+            font-size: 15px;
+            font-weight: 800;
+            color: #fbbf24;
+            line-height: 1;
+        }
+
+        .rating-label {
+            font-size: 9px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #fcd34d;
+            display: block;
+            margin-top: 1px;
+        }
+
+        .formation-bar {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+        }
+
+        .formation-btn {
+            padding: 7px 4px;
+            border-radius: var(--radius-sm);
+            font-size: 12px;
+            font-weight: 700;
+            background: var(--bg-card);
+            color: var(--text-muted);
+            border: 1px solid var(--border-subtle);
+            transition: all 0.18s ease;
+        }
+
+        .formation-btn.active {
+            background: var(--accent);
+            color: #042f2e;
+            border-color: #34d399;
+            box-shadow: 0 2px 10px rgba(16, 185, 129, 0.32);
+        }
+
+        /* =====================================================================
+           ÁREA PRINCIPAL (ABAS)
+           ===================================================================== */
+        .app-main {
+            flex: 1;
+            min-height: 0;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .tab-view {
+            display: none;
+            width: 100%;
+            height: 100%;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .tab-view.active {
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* =====================================================================
+           ABA 1: CAMPO DE FUTEBOL
+           ===================================================================== */
+        .pitch-wrapper {
+            flex: 1;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            min-height: 460px;
+        }
+
+        .pitch {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            border-radius: 18px;
+            overflow: hidden;
+            border: 2px solid rgba(255, 255, 255, 0.22);
+            background: repeating-linear-gradient(
+                180deg,
+                #166534 0%,
+                #166534 10%,
+                #14532d 10%,
+                #14532d 20%
+            );
+            box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.45);
+        }
+
+        /* Marcações do campo */
+        .pitch-line {
+            position: absolute;
+            pointer-events: none;
+            border-color: rgba(255, 255, 255, 0.34);
+            border-style: solid;
+        }
+
+        .pitch-outer {
+            inset: 10px;
+            border-width: 1.5px;
+            border-radius: 6px;
+        }
+
+        .pitch-half {
+            left: 10px;
+            right: 10px;
+            top: 50%;
+            height: 0;
+            border-width: 1.5px 0 0 0;
+        }
+
+        .pitch-circle {
+            width: 78px;
+            height: 78px;
+            border-width: 1.5px;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .pitch-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.55);
+            border: none;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .pitch-box-top {
+            width: 56%;
+            height: 15%;
+            top: 10px;
+            left: 22%;
+            border-width: 0 1.5px 1.5px 1.5px;
+        }
+
+        .pitch-goal-top {
+            width: 28%;
+            height: 6%;
+            top: 10px;
+            left: 36%;
+            border-width: 0 1.5px 1.5px 1.5px;
+        }
+
+        .pitch-box-bottom {
+            width: 56%;
+            height: 15%;
+            bottom: 10px;
+            left: 22%;
+            border-width: 1.5px 1.5px 0 1.5px;
+        }
+
+        .pitch-goal-bottom {
+            width: 28%;
+            height: 6%;
+            bottom: 10px;
+            left: 36%;
+            border-width: 1.5px 1.5px 0 1.5px;
+        }
+
+        /* Jogador no campo */
+        .player-node {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 78px;
+            padding: 3px;
+            z-index: 5;
+            transition: left 0.35s ease, top 0.35s ease, transform 0.15s ease;
+        }
+
+        .player-node:active {
+            transform: translate(-50%, -50%) scale(0.94);
+        }
+
+        .player-disc {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 15px;
+            position: relative;
+            border: 2.5px solid #ffffff;
+            background: linear-gradient(145deg, #10b981, #047857);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.48);
+        }
+
+        .player-disc.is-gk {
+            background: linear-gradient(145deg, #f59e0b, #b45309);
+            border-color: #fef3c7;
+        }
+
+        .player-disc.is-empty {
+            background: rgba(15, 23, 42, 0.72);
+            border: 2px dashed rgba(255, 255, 255, 0.55);
+            color: rgba(255, 255, 255, 0.85);
+        }
+
+        .player-star-pill {
+            position: absolute;
+            bottom: -7px;
+            right: -8px;
+            background: #0f172a;
+            border: 1px solid rgba(245, 158, 11, 0.65);
+            color: #fbbf24;
+            font-size: 9px;
+            font-weight: 800;
+            padding: 1px 5px;
+            border-radius: 999px;
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+        }
+
+        .player-tag {
+            margin-top: 7px;
+            max-width: 78px;
+            padding: 2px 6px;
+            border-radius: 6px;
+            background: rgba(9, 13, 22, 0.84);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            text-align: center;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+        }
+
+        .player-tag-name {
+            display: block;
+            font-size: 10px;
+            font-weight: 700;
+            color: #f8fafc;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .player-tag-role {
+            display: block;
+            font-size: 8px;
+            font-weight: 700;
+            color: #94a3b8;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        /* =====================================================================
+           ABAS 2 E 3: RESERVAS E ELENCO
+           ===================================================================== */
+        .list-container {
+            padding: 12px 14px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-top: 4px;
+            margin-bottom: 2px;
+        }
+
+        .section-title {
+            font-size: 13px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+        }
+
+        .btn-primary-sm {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: var(--accent);
+            color: #042f2e;
+            font-size: 12px;
+            font-weight: 800;
+            padding: 8px 12px;
+            border-radius: var(--radius-sm);
+            box-shadow: 0 3px 10px rgba(16, 185, 129, 0.25);
+        }
+
+        .btn-primary-sm:active {
+            transform: scale(0.97);
+        }
+
+        .player-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .card-top {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: rgba(16, 185, 129, 0.16);
+            border: 1px solid rgba(16, 185, 129, 0.4);
+            color: #34d399;
+            font-weight: 800;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .card-avatar.is-gk {
+            background: var(--gold-soft);
+            border-color: rgba(245, 158, 11, 0.45);
+            color: #fbbf24;
+        }
+
+        .card-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .card-name {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .card-sub {
+            font-size: 11px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 2px;
+        }
+
+        .role-chip {
+            display: inline-block;
+            padding: 1px 6px;
+            border-radius: 6px;
+            font-size: 10px;
+            font-weight: 800;
+            background: rgba(148, 163, 184, 0.15);
+            color: #cbd5e1;
+        }
+
+        .role-chip.is-gk {
+            background: var(--gold-soft);
+            color: #fbbf24;
+        }
+
+        .card-avg {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 13px;
+            font-weight: 800;
+            color: #fbbf24;
+            background: rgba(15, 23, 42, 0.7);
+            padding: 4px 8px;
+            border-radius: 8px;
+            border: 1px solid var(--border-subtle);
+            flex-shrink: 0;
+        }
+
+        .card-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-card {
+            flex: 1;
+            padding: 8px 10px;
+            border-radius: var(--radius-sm);
+            font-size: 12px;
+            font-weight: 700;
+            text-align: center;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-main);
+        }
+
+        .btn-card.accent {
+            background: rgba(16, 185, 129, 0.16);
+            border-color: rgba(16, 185, 129, 0.45);
+            color: #34d399;
+        }
+
+        /* Mini barras de habilidades na aba Elenco */
+        .skills-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px 12px;
+        }
+
+        .skill-mini {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .skill-mini-head {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            color: var(--text-muted);
+        }
+
+        .skill-mini-val {
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .skill-bar-bg {
+            height: 5px;
+            border-radius: 999px;
+            background: #0f172a;
+            overflow: hidden;
+        }
+
+        .skill-bar-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: var(--accent);
+        }
+
+        .skill-bar-fill.is-gk {
+            background: var(--gold);
+        }
+
+        .empty-box {
+            text-align: center;
+            padding: 28px 16px;
+            background: var(--bg-card);
+            border: 1px dashed var(--border-subtle);
+            border-radius: var(--radius-md);
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+
+        .danger-zone {
+            margin-top: 8px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .btn-outline-muted {
+            padding: 11px 10px;
+            border-radius: var(--radius-sm);
+            font-size: 12px;
+            font-weight: 700;
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-main);
+        }
+
+        .btn-outline-danger {
+            padding: 11px 10px;
+            border-radius: var(--radius-sm);
+            font-size: 12px;
+            font-weight: 700;
+            background: var(--danger-soft);
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            color: #fca5a5;
+        }
+
+        /* =====================================================================
+           BARRA DE NAVEGAÇÃO INFERIOR
+           ===================================================================== */
+        .bottom-nav {
+            flex-shrink: 0;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            background: #0d1422;
+            border-top: 1px solid var(--border-subtle);
+            padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+            z-index: 10;
+        }
+
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            padding: 6px 4px;
+            border-radius: 12px;
+            color: var(--text-muted);
+            font-size: 11px;
+            font-weight: 700;
+            transition: color 0.18s, background 0.18s;
+        }
+
+        .nav-item.active {
+            color: var(--accent);
+            background: rgba(16, 185, 129, 0.1);
+        }
+
+        /* =====================================================================
+           BOTTOM SHEETS (PAINÉIS DESLIZANTES)
+           ===================================================================== */
+        .sheet-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.68);
+            z-index: 50;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.22s ease;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+        }
+
+        .sheet-backdrop.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .sheet-panel {
+            width: 100%;
+            max-width: 440px;
+            max-height: 88dvh;
+            background: var(--bg-surface);
+            border-top-left-radius: 22px;
+            border-top-right-radius: 22px;
+            border-top: 1px solid var(--border-subtle);
+            display: flex;
+            flex-direction: column;
+            transform: translateY(100%);
+            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+            overflow: hidden;
+        }
+
+        .sheet-backdrop.open .sheet-panel {
+            transform: translateY(0);
+        }
+
+        .sheet-handle {
+            width: 40px;
+            height: 4px;
+            border-radius: 999px;
+            background: #334155;
+            margin: 10px auto 4px;
+            flex-shrink: 0;
+        }
+
+        .sheet-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 16px 12px;
+            border-bottom: 1px solid var(--border-subtle);
+            flex-shrink: 0;
+        }
+
+        .sheet-title {
+            font-size: 16px;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .sheet-subtitle {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .sheet-close {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: var(--bg-card);
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: 700;
+        }
+
+        .sheet-body {
+            padding: 14px 16px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .sheet-footer {
+            padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+            border-top: 1px solid var(--border-subtle);
+            background: #0d1422;
+            display: flex;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 84px;
+            gap: 10px;
+        }
+
+        .field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .field-label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+        }
+
+        .field-input {
+            width: 100%;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            padding: 10px 12px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .field-input:focus {
+            border-color: var(--accent);
+        }
+
+        .role-selector {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+        }
+
+        .role-opt {
+            padding: 9px 4px;
+            border-radius: var(--radius-sm);
+            font-size: 12px;
+            font-weight: 800;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-muted);
+        }
+
+        .role-opt.active {
+            background: rgba(16, 185, 129, 0.18);
+            border-color: var(--accent);
+            color: #34d399;
+        }
+
+        .role-opt.active.is-gk {
+            background: var(--gold-soft);
+            border-color: var(--gold);
+            color: #fbbf24;
+        }
+
+        /* Avaliação por estrelas */
+        .skills-box {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .skills-box-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .skills-box-title {
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .skills-box-avg {
+            font-size: 13px;
+            font-weight: 800;
+            color: #fbbf24;
+        }
+
+        .star-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .star-row-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+
+        .stars-group {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .star-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(15, 23, 42, 0.6);
+            color: #334155;
+            transition: transform 0.12s ease, color 0.12s ease, background 0.12s ease;
+        }
+
+        .star-btn.filled {
+            color: #fbbf24;
+            background: rgba(245, 158, 11, 0.14);
+        }
+
+        .star-btn:active {
+            transform: scale(0.88);
+        }
+
+        .btn-save {
+            flex: 1;
+            padding: 12px;
+            border-radius: var(--radius-sm);
+            background: var(--accent);
+            color: #042f2e;
+            font-size: 14px;
+            font-weight: 800;
+        }
+
+        .btn-secondary {
+            padding: 12px 14px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-main);
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .btn-danger {
+            padding: 12px 14px;
+            border-radius: var(--radius-sm);
+            background: var(--danger-soft);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            color: #fca5a5;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .swap-option {
+            width: 100%;
+            text-align: left;
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            padding: 11px 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .swap-option:active {
+            border-color: var(--accent);
+            background: rgba(16, 185, 129, 0.1);
+        }
+
+        /* Toast de aviso */
+        .toast {
+            position: fixed;
+            left: 50%;
+            bottom: 76px;
+            transform: translateX(-50%) translateY(16px);
+            background: #1e293b;
+            border: 1px solid #334155;
+            color: #f8fafc;
+            padding: 9px 16px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s, transform 0.2s;
+            z-index: 90;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+            white-space: nowrap;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+<body>
+    <div class="app-shell">
+        <!-- CABEÇALHO -->
+        <header class="app-header">
+            <div class="header-top">
+                <div class="team-meta">
+                    <div class="team-name-row">
+                        <input
+                            type="text"
+                            id="teamNameInput"
+                            class="team-name-input"
+                            value="Resenha FC"
+                            maxlength="28"
+                            aria-label="Nome do time"
+                        >
+                    </div>
+                    <div class="status-line">
+                        <span id="statusDot" class="status-dot online"></span>
+                        <span id="statusText">Salvo local</span>
+                        <span>•</span>
+                        <span id="countText">11/11 titulares • 5 reservas</span>
+                    </div>
+                </div>
+
+                <div class="rating-badge" title="Média geral dos titulares">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="#fbbf24" aria-hidden="true">
+                        <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                    </svg>
+                    <div>
+                        <div id="overallRating" class="rating-value">0.0</div>
+                        <span class="rating-label">Força</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="formation-bar" id="formationBar">
+                <button type="button" class="formation-btn active" data-formation="4-3-3">4-3-3</button>
+                <button type="button" class="formation-btn" data-formation="4-4-2">4-4-2</button>
+                <button type="button" class="formation-btn" data-formation="3-5-2">3-5-2</button>
+                <button type="button" class="formation-btn" data-formation="4-2-3-1">4-2-3-1</button>
+            </div>
+        </header>
+
+        <!-- CONTEÚDO DAS ABAS -->
+        <main class="app-main">
+            <!-- ABA 1: CAMPO -->
+            <section id="view-pitch" class="tab-view active">
+                <div class="pitch-wrapper">
+                    <div class="pitch" id="pitchContainer">
+                        <div class="pitch-line pitch-outer"></div>
+                        <div class="pitch-line pitch-half"></div>
+                        <div class="pitch-line pitch-circle"></div>
+                        <div class="pitch-line pitch-dot"></div>
+                        <div class="pitch-line pitch-box-top"></div>
+                        <div class="pitch-line pitch-goal-top"></div>
+                        <div class="pitch-line pitch-box-bottom"></div>
+                        <div class="pitch-line pitch-goal-bottom"></div>
+                        <div id="pitchPlayers"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ABA 2: RESERVAS -->
+            <section id="view-reserves" class="tab-view">
+                <div class="list-container">
+                    <div class="section-header">
+                        <span class="section-title" id="reservesTitle">Banco de Reservas (0)</span>
+                        <button type="button" id="btnAddReserve" class="btn-primary-sm">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+                                <path d="M12 5v14M5 12h14"/>
+                            </svg>
+                            Adicionar Reserva
+                        </button>
+                    </div>
+                    <div id="reservesList" style="display:flex;flex-direction:column;gap:10px;"></div>
+                </div>
+            </section>
+
+            <!-- ABA 3: ELENCO COMPLETO -->
+            <section id="view-squad" class="tab-view">
+                <div class="list-container">
+                    <div class="section-header">
+                        <span class="section-title">11 Titulares</span>
+                    </div>
+                    <div id="squadStartersList" style="display:flex;flex-direction:column;gap:10px;"></div>
+
+                    <div class="section-header" style="margin-top:10px;">
+                        <span class="section-title">Reservas</span>
+                    </div>
+                    <div id="squadReservesList" style="display:flex;flex-direction:column;gap:10px;"></div>
+
+                    <div class="danger-zone">
+                        <button type="button" id="btnResetDefault" class="btn-outline-muted">Restaurar Padrão</button>
+                        <button type="button" id="btnClearAll" class="btn-outline-danger">Limpar Tudo</button>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- BARRA INFERIOR -->
+        <nav class="bottom-nav" aria-label="Navegação principal">
+            <button type="button" class="nav-item active" data-tab="pitch">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2"/>
+                    <line x1="3" y1="12" x2="21" y2="12"/>
+                    <circle cx="12" cy="12" r="2.5"/>
+                </svg>
+                <span>Campo</span>
+            </button>
+
+            <button type="button" class="nav-item" data-tab="reserves">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                    <circle cx="9" cy="7" r="4"/>
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+                <span>Reservas</span>
+            </button>
+
+            <button type="button" class="nav-item" data-tab="squad">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="8" y1="6" x2="21" y2="6"/>
+                    <line x1="8" y1="12" x2="21" y2="12"/>
+                    <line x1="8" y1="18" x2="21" y2="18"/>
+                    <line x1="3" y1="6" x2="3.01" y2="6"/>
+                    <line x1="3" y1="12" x2="3.01" y2="12"/>
+                    <line x1="3" y1="18" x2="3.01" y2="18"/>
+                </svg>
+                <span>Elenco</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- BOTTOM SHEET: EDITAR / ADICIONAR JOGADOR -->
+    <div id="playerSheet" class="sheet-backdrop" role="dialog" aria-modal="true">
+        <div class="sheet-panel">
+            <div class="sheet-handle"></div>
+            <div class="sheet-header">
+                <div>
+                    <div id="sheetTitle" class="sheet-title">Editar Jogador</div>
+                    <div id="sheetSubtitle" class="sheet-subtitle">Posição</div>
+                </div>
+                <button type="button" class="sheet-close" data-close="playerSheet" aria-label="Fechar">×</button>
+            </div>
+
+            <div class="sheet-body">
+                <div class="form-row">
+                    <div class="field-group">
+                        <label class="field-label" for="inputPlayerName">Nome do Jogador</label>
+                        <input type="text" id="inputPlayerName" class="field-input" placeholder="Ex: Gabriel" maxlength="22">
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label" for="inputPlayerNumber">Camisa</label>
+                        <input type="number" id="inputPlayerNumber" class="field-input" min="1" max="99" placeholder="10">
+                    </div>
+                </div>
+
+                <!-- Seletor de posição preferida (exibido para reservas) -->
+                <div id="reserveRoleGroup" class="field-group" style="display:none;">
+                    <span class="field-label">Posição (muda as métricas se for GOL)</span>
+                    <div class="role-selector" id="roleSelector">
+                        <button type="button" class="role-opt" data-role="GOL">GOL</button>
+                        <button type="button" class="role-opt" data-role="DEF">DEF</button>
+                        <button type="button" class="role-opt" data-role="MEI">MEI</button>
+                        <button type="button" class="role-opt" data-role="ATA">ATA</button>
+                    </div>
+                </div>
+
+                <!-- Avaliação 1 a 5 estrelas -->
+                <div class="skills-box">
+                    <div class="skills-box-header">
+                        <span id="skillsBoxTitle" class="skills-box-title">Habilidades (1 a 5 ★)</span>
+                        <span id="sheetAvgBadge" class="skills-box-avg">★ 3.0</span>
+                    </div>
+                    <div id="skillsEditorList" style="display:flex;flex-direction:column;gap:8px;"></div>
+                </div>
+
+                <!-- Botão de troca rápida para titulares -->
+                <button type="button" id="btnSwapFromStarter" class="btn-secondary" style="display:none;width:100%;">
+                    Substituir por um reserva
+                </button>
+            </div>
+
+            <div class="sheet-footer">
+                <button type="button" id="btnRemovePlayer" class="btn-danger">Remover</button>
+                <button type="button" id="btnSavePlayer" class="btn-save">Salvar Jogador</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- BOTTOM SHEET: SUBSTITUIÇÃO RÁPIDA -->
+    <div id="swapSheet" class="sheet-backdrop" role="dialog" aria-modal="true">
+        <div class="sheet-panel">
+            <div class="sheet-handle"></div>
+            <div class="sheet-header">
+                <div>
+                    <div id="swapTitle" class="sheet-title">Fazer Substituição</div>
+                    <div id="swapSubtitle" class="sheet-subtitle">Escolha quem vai trocar</div>
+                </div>
+                <button type="button" class="sheet-close" data-close="swapSheet" aria-label="Fechar">×</button>
+            </div>
+            <div class="sheet-body" id="swapList"></div>
+        </div>
+    </div>
+
+    <!-- BOTTOM SHEET: CONFIRMAÇÃO -->
+    <div id="confirmSheet" class="sheet-backdrop" role="dialog" aria-modal="true">
+        <div class="sheet-panel">
+            <div class="sheet-handle"></div>
+            <div class="sheet-header">
+                <div>
+                    <div id="confirmTitle" class="sheet-title">Confirmar ação</div>
+                    <div id="confirmDesc" class="sheet-subtitle">Tem certeza?</div>
+                </div>
+                <button type="button" class="sheet-close" data-close="confirmSheet" aria-label="Fechar">×</button>
+            </div>
+            <div class="sheet-footer">
+                <button type="button" class="btn-secondary" style="flex:1;" data-close="confirmSheet">Cancelar</button>
+                <button type="button" id="btnConfirmAction" class="btn-danger" style="flex:1;">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // =========================================================================
+            // CONFIGURAÇÃO DO SEU FIREBASE (PASSO 2 — OPCIONAL POR ENQUANTO)
+            // Quando criar seu projeto no Firebase, substitua null pelo objeto firebaseConfig
+            // =========================================================================
+            const CUSTOM_FIREBASE_CONFIG = null;
+
+            const LOCAL_STORAGE_KEY = 'escalacao_fc_github_v2';
+
+            // Métricas para jogadores de linha
+            const OUTFIELD_SKILLS = [
+                { key: 'velocidade', label: 'Velocidade' },
+                { key: 'chute', label: 'Chute' },
+                { key: 'passe', label: 'Passe' },
+                { key: 'drible', label: 'Drible' },
+                { key: 'defesa', label: 'Defesa' },
+                { key: 'fisico', label: 'Físico' }
+            ];
+
+            // Métricas exclusivas para goleiros (GOL)
+            const GK_SKILLS = [
+                { key: 'reflexo', label: 'Reflexo' },
+                { key: 'elasticidade', label: 'Elasticidade' },
+                { key: 'manejo', label: 'Manejo' },
+                { key: 'reposicao', label: 'Reposição' },
+                { key: 'posicionamento', label: 'Posicionamento' },
+                { key: 'saida', label: 'Saída do Gol' }
+            ];
+
+            // Formações táticas (coordenadas em % no campo vertical)
+            const FORMATIONS = {
+                '4-3-3': [
+                    { role: 'GOL', x: 50, y: 89 },
+                    { role: 'LD',  x: 84, y: 71 },
+                    { role: 'ZAG', x: 63, y: 74 },
+                    { role: 'ZAG', x: 37, y: 74 },
+                    { role: 'LE',  x: 16, y: 71 },
+                    { role: 'VOL', x: 50, y: 55 },
+                    { role: 'MC',  x: 74, y: 45 },
+                    { role: 'MC',  x: 26, y: 45 },
+                    { role: 'PD',  x: 81, y: 22 },
+                    { role: 'ATA', x: 50, y: 15 },
+                    { role: 'PE',  x: 19, y: 22 }
+                ],
+                '4-4-2': [
+                    { role: 'GOL', x: 50, y: 89 },
+                    { role: 'LD',  x: 84, y: 72 },
+                    { role: 'ZAG', x: 63, y: 74 },
+                    { role: 'ZAG', x: 37, y: 74 },
+                    { role: 'LE',  x: 16, y: 72 },
+                    { role: 'MD',  x: 82, y: 47 },
+                    { role: 'MC',  x: 61, y: 50 },
+                    { role: 'MC',  x: 39, y: 50 },
+                    { role: 'ME',  x: 18, y: 47 },
+                    { role: 'ATA', x: 64, y: 18 },
+                    { role: 'ATA', x: 36, y: 18 }
+                ],
+                '3-5-2': [
+                    { role: 'GOL', x: 50, y: 89 },
+                    { role: 'ZAG', x: 75, y: 74 },
+                    { role: 'ZAG', x: 50, y: 76 },
+                    { role: 'ZAG', x: 25, y: 74 },
+                    { role: 'ALD', x: 85, y: 49 },
+                    { role: 'VOL', x: 62, y: 56 },
+                    { role: 'VOL', x: 38, y: 56 },
+                    { role: 'ALE', x: 15, y: 49 },
+                    { role: 'MEI', x: 50, y: 37 },
+                    { role: 'ATA', x: 64, y: 17 },
+                    { role: 'ATA', x: 36, y: 17 }
+                ],
+                '4-2-3-1': [
+                    { role: 'GOL', x: 50, y: 89 },
+                    { role: 'LD',  x: 84, y: 73 },
+                    { role: 'ZAG', x: 63, y: 75 },
+                    { role: 'ZAG', x: 37, y: 75 },
+                    { role: 'LE',  x: 16, y: 73 },
+                    { role: 'VOL', x: 64, y: 56 },
+                    { role: 'VOL', x: 36, y: 56 },
+                    { role: 'MD',  x: 80, y: 35 },
+                    { role: 'MEI', x: 50, y: 35 },
+                    { role: 'ME',  x: 20, y: 35 },
+                    { role: 'ATA', x: 50, y: 15 }
+                ]
+            };
+
+            function defaultSkills(isGk, vals) {
+                const list = isGk ? GK_SKILLS : OUTFIELD_SKILLS;
+                const obj = {};
+                list.forEach((s, idx) => {
+                    obj[s.key] = (vals && typeof vals[idx] === 'number') ? vals[idx] : 3;
+                });
+                return obj;
+            }
+
+            // Elenco inicial já pré-cadastrado (11 titulares + 5 reservas)
+            function createDefaultState() {
+                return {
+                    teamName: 'Resenha FC',
+                    formation: '4-3-3',
+                    players: [
+                        { name: 'Alisson',   number: 1,  skills: defaultSkills(true,  [5, 5, 4, 4, 5, 4]) },
+                        { name: 'Danilo',    number: 2,  skills: defaultSkills(false, [4, 3, 4, 3, 4, 4]) },
+                        { name: 'Marquinhos',number: 4,  skills: defaultSkills(false, [4, 2, 4, 3, 5, 4]) },
+                        { name: 'Militão',   number: 3,  skills: defaultSkills(false, [5, 3, 3, 3, 5, 5]) },
+                        { name: 'Guilherme', number: 6,  skills: defaultSkills(false, [4, 3, 4, 4, 4, 4]) },
+                        { name: 'Casemiro',  number: 5,  skills: defaultSkills(false, [3, 4, 4, 3, 5, 5]) },
+                        { name: 'Bruno G.',  number: 8,  skills: defaultSkills(false, [4, 4, 5, 4, 4, 4]) },
+                        { name: 'Paquetá',   number: 10, skills: defaultSkills(false, [4, 4, 5, 5, 3, 4]) },
+                        { name: 'Raphinha',  number: 11, skills: defaultSkills(false, [5, 4, 4, 5, 3, 4]) },
+                        { name: 'Pedro',     number: 9,  skills: defaultSkills(false, [3, 5, 4, 4, 2, 5]) },
+                        { name: 'Vini Jr',   number: 7,  skills: defaultSkills(false, [5, 4, 4, 5, 2, 4]) }
+                    ],
+                    reserves: [
+                        { id: 'r1', name: 'Ederson',   number: 12, prefRole: 'GOL', skills: defaultSkills(true,  [4, 4, 4, 5, 4, 5]) },
+                        { id: 'r2', name: 'Bremer',    number: 14, prefRole: 'DEF', skills: defaultSkills(false, [4, 2, 3, 2, 5, 5]) },
+                        { id: 'r3', name: 'André',     number: 15, prefRole: 'MEI', skills: defaultSkills(false, [4, 3, 4, 4, 4, 4]) },
+                        { id: 'r4', name: 'Rodrygo',   number: 17, prefRole: 'ATA', skills: defaultSkills(false, [5, 4, 4, 5, 2, 3]) },
+                        { id: 'r5', name: 'Endrick',   number: 19, prefRole: 'ATA', skills: defaultSkills(false, [5, 5, 3, 4, 2, 4]) }
+                    ]
+                };
+            }
+
+            let state = createDefaultState();
+
+            // Contexto do editor aberto
+            let editorCtx = {
+                mode: 'starter', // 'starter' | 'reserve' | 'new-reserve'
+                index: -1,
+                reserveId: null,
+                prefRole: 'MEI',
+                skills: {}
+            };
+
+            let pendingConfirmFn = null;
+            let toastTimer = null;
+
+            // Variáveis de sincronização online (Firebase opcional)
+            let currentUser = null;
+            let lineupDocRef = null;
+            let saveTimeout = null;
+            let firestoreSetDoc = null;
+
+            // =========================================================================
+            // UTILITÁRIOS DE HABILIDADES E MÉDIAS
+            // =========================================================================
+            function getSkillDefs(isGk) {
+                return isGk ? GK_SKILLS : OUTFIELD_SKILLS;
+            }
+
+            function ensurePlayerSkills(player, isGk) {
+                const defs = getSkillDefs(isGk);
+                if (!player.skills || typeof player.skills !== 'object') {
+                    player.skills = {};
+                }
+                defs.forEach(def => {
+                    const v = Number(player.skills[def.key]);
+                    if (!Number.isFinite(v) || v < 1 || v > 5) {
+                        player.skills[def.key] = 3;
+                    }
+                });
+                return player.skills;
+            }
+
+            function getPlayerAverage(player, isGk) {
+                if (!player || !player.name || !player.name.trim()) return 0;
+                const defs = getSkillDefs(isGk);
+                const skills = ensurePlayerSkills(player, isGk);
+                let total = 0;
+                defs.forEach(def => {
+                    total += Number(skills[def.key]) || 3;
+                });
+                return total / defs.length;
+            }
+
+            function getTeamOverall() {
+                let sum = 0;
+                let count = 0;
+                state.players.forEach((p, idx) => {
+                    if (p && p.name && p.name.trim()) {
+                        sum += getPlayerAverage(p, idx === 0);
+                        count++;
+                    }
+                });
+                return count > 0 ? sum / count : 0;
+            }
+
+            function escapeHtml(str) {
+                return String(str || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            }
+
+            function showToast(msg) {
+                const el = document.getElementById('toast');
+                el.textContent = msg;
+                el.classList.add('show');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    el.classList.remove('show');
+                }, 2200);
+            }
+
+            function setStatusText(text, mode) {
+                const dot = document.getElementById('statusDot');
+                const label = document.getElementById('statusText');
+                if (label) label.textContent = text;
+                if (dot) {
+                    dot.className = 'status-dot' + (mode ? ' ' + mode : '');
+                }
+            }
+
+            // =========================================================================
+            // PERSISTÊNCIA LOCAL (GITHUB PAGES / OFFLINE) + NUVEM OPCIONAL
+            // =========================================================================
+            function loadLocalState() {
+                try {
+                    const raw = localStorage.getItem(LOCAL_STORAGE_KEY) || sessionStorage.getItem(LOCAL_STORAGE_KEY);
+                    if (!raw) return;
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') {
+                        if (typeof parsed.teamName === 'string') state.teamName = parsed.teamName;
+                        if (parsed.formation && FORMATIONS[parsed.formation]) state.formation = parsed.formation;
+                        if (Array.isArray(parsed.players) && parsed.players.length === 11) state.players = parsed.players;
+                        if (Array.isArray(parsed.reserves)) state.reserves = parsed.reserves;
+                    }
+                } catch (e) {
+                    // Ignora se o navegador restringir storage
+                }
+            }
+
+            function saveLocalState() {
+                const payload = JSON.stringify({
+                    teamName: state.teamName,
+                    formation: state.formation,
+                    players: state.players,
+                    reserves: state.reserves
+                });
+                try { localStorage.setItem(LOCAL_STORAGE_KEY, payload); } catch (e) {}
+                try { sessionStorage.setItem(LOCAL_STORAGE_KEY, payload); } catch (e) {}
+            }
+
+            function saveState() {
+                saveLocalState();
+
+                if (!currentUser || !lineupDocRef || !firestoreSetDoc) {
+                    setStatusText('Salvo local', 'online');
+                    return;
+                }
+
+                setStatusText('Salvando...', 'syncing');
+                clearTimeout(saveTimeout);
+                saveTimeout = setTimeout(async () => {
+                    if (!currentUser || !lineupDocRef || !firestoreSetDoc) return;
+                    try {
+                        await firestoreSetDoc(lineupDocRef, {
+                            teamName: state.teamName,
+                            formation: state.formation,
+                            players: state.players,
+                            reserves: state.reserves,
+                            updatedAt: Date.now()
+                        });
+                        setStatusText('Online', 'online');
+                    } catch (err) {
+                        console.error('Erro ao salvar online:', err);
+                        setStatusText('Salvo local', 'online');
+                    }
+                }, 250);
+            }
+
+            async function initOnlineSync() {
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'escalacao-fc-app';
+                let firebaseConfig = CUSTOM_FIREBASE_CONFIG;
+
+                try {
+                    if (!firebaseConfig && typeof __firebase_config !== 'undefined' && __firebase_config) {
+                        firebaseConfig = JSON.parse(__firebase_config);
+                    }
+                } catch (e) {
+                    firebaseConfig = null;
+                }
+
+                if (!firebaseConfig) {
+                    setStatusText('Salvo local', 'online');
+                    return;
+                }
+
+                try {
+                    setStatusText('Conectando...', 'syncing');
+                    const [appMod, authMod, fsMod] = await Promise.all([
+                        import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
+                        import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
+                        import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
+                    ]);
+
+                    const app = appMod.initializeApp(firebaseConfig);
+                    const auth = authMod.getAuth(app);
+                    const db = fsMod.getFirestore(app);
+                    firestoreSetDoc = fsMod.setDoc;
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        const cred = await authMod.signInWithCustomToken(auth, __initial_auth_token);
+                        currentUser = cred.user;
+                    } else {
+                        const cred = await authMod.signInAnonymously(auth);
+                        currentUser = cred.user;
+                    }
+
+                    lineupDocRef = fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'lineups', 'main');
+
+                    fsMod.onSnapshot(lineupDocRef, (snap) => {
+                        if (snap.exists()) {
+                            const data = snap.data();
+                            if (data) {
+                                if (typeof data.teamName === 'string') state.teamName = data.teamName;
+                                if (data.formation && FORMATIONS[data.formation]) state.formation = data.formation;
+                                if (Array.isArray(data.players) && data.players.length === 11) state.players = data.players;
+                                if (Array.isArray(data.reserves)) state.reserves = data.reserves;
+                                saveLocalState();
+                                renderAll();
+                                setStatusText('Online', 'online');
+                            }
+                        } else {
+                            saveState();
+                        }
+                    }, (err) => {
+                        console.error('Erro no listener online:', err);
+                        setStatusText('Salvo local', 'online');
+                    });
+                } catch (err) {
+                    console.error('Modo offline/local ativo:', err);
+                    setStatusText('Salvo local', 'online');
+                }
+            }
+
+            // =========================================================================
+            // RENDERIZAÇÃO DA INTERFACE
+            // =========================================================================
+            function renderHeader() {
+                const nameInput = document.getElementById('teamNameInput');
+                if (document.activeElement !== nameInput) {
+                    nameInput.value = state.teamName;
+                }
+
+                const filledStarters = state.players.filter(p => p && p.name && p.name.trim()).length;
+                document.getElementById('countText').textContent =
+                    `${filledStarters}/11 titulares • ${state.reserves.length} reservas`;
+
+                document.getElementById('overallRating').textContent = getTeamOverall().toFixed(1);
+
+                document.querySelectorAll('.formation-btn').forEach(btn => {
+                    btn.classList.toggle('active', btn.dataset.formation === state.formation);
+                });
+            }
+
+            function renderPitch() {
+                const container = document.getElementById('pitchPlayers');
+                const slots = FORMATIONS[state.formation] || FORMATIONS['4-3-3'];
+                let html = '';
+
+                slots.forEach((slot, idx) => {
+                    const player = state.players[idx] || { name: '', number: '' };
+                    const hasName = Boolean(player.name && player.name.trim());
+                    const isGk = idx === 0;
+                    const avg = hasName ? getPlayerAverage(player, isGk).toFixed(1) : '';
+                    const discClass = 'player-disc' + (isGk ? ' is-gk' : '') + (!hasName ? ' is-empty' : '');
+                    const labelText = hasName ? escapeHtml(player.name.trim()) : '+ Escalar';
+                    const numText = hasName ? (player.number || (idx + 1)) : '+';
+
+                    html += `
+                        <button
+                            type="button"
+                            class="player-node"
+                            style="left:${slot.x}%; top:${slot.y}%;"
+                            data-starter-idx="${idx}"
+                            aria-label="Editar ${slot.role}"
+                        >
+                            <div class="${discClass}">
+                                <span>${escapeHtml(numText)}</span>
+                                ${hasName ? `<span class="player-star-pill">★ ${avg}</span>` : ''}
+                            </div>
+                            <div class="player-tag">
+                                <span class="player-tag-name">${labelText}</span>
+                                <span class="player-tag-role">${slot.role}</span>
+                            </div>
+                        </button>
+                    `;
+                });
+
+                container.innerHTML = html;
+            }
+
+            function renderReserves() {
+                const title = document.getElementById('reservesTitle');
+                const list = document.getElementById('reservesList');
+                title.textContent = `Banco de Reservas (${state.reserves.length})`;
+
+                if (state.reserves.length === 0) {
+                    list.innerHTML = '<div class="empty-box">Nenhum jogador no banco de reservas.<br>Toque em <strong>Adicionar Reserva</strong> para cadastrar.</div>';
+                    return;
+                }
+
+                list.innerHTML = state.reserves.map(r => {
+                    const isGk = r.prefRole === 'GOL';
+                    const avg = getPlayerAverage(r, isGk).toFixed(1);
+                    return `
+                        <div class="player-card">
+                            <div class="card-top">
+                                <div class="card-avatar ${isGk ? 'is-gk' : ''}">${escapeHtml(r.number || '-')}</div>
+                                <div class="card-info">
+                                    <div class="card-name">${escapeHtml(r.name)}</div>
+                                    <div class="card-sub">
+                                        <span class="role-chip ${isGk ? 'is-gk' : ''}">${escapeHtml(r.prefRole || 'MEI')}</span>
+                                        <span>${isGk ? 'Métricas de Goleiro' : 'Jogador de Linha'}</span>
+                                    </div>
+                                </div>
+                                <div class="card-avg">★ ${avg}</div>
+                            </div>
+                            <div class="card-actions">
+                                <button type="button" class="btn-card accent" data-swap-reserve="${escapeHtml(r.id)}">Escalar no Campo</button>
+                                <button type="button" class="btn-card" data-edit-reserve="${escapeHtml(r.id)}">Editar</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            function buildSkillBarsHtml(player, isGk) {
+                const defs = getSkillDefs(isGk);
+                const skills = ensurePlayerSkills(player, isGk);
+                return `
+                    <div class="skills-grid">
+                        ${defs.map(def => {
+                            const val = Number(skills[def.key]) || 3;
+                            const pct = (val / 5) * 100;
+                            return `
+                                <div class="skill-mini">
+                                    <div class="skill-mini-head">
+                                        <span>${def.label}</span>
+                                        <span class="skill-mini-val">${val}/5</span>
+                                    </div>
+                                    <div class="skill-bar-bg">
+                                        <div class="skill-bar-fill ${isGk ? 'is-gk' : ''}" style="width:${pct}%;"></div>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+            }
+
+            function renderSquad() {
+                const slots = FORMATIONS[state.formation] || FORMATIONS['4-3-3'];
+                const startersEl = document.getElementById('squadStartersList');
+                const reservesEl = document.getElementById('squadReservesList');
+
+                startersEl.innerHTML = state.players.map((p, idx) => {
+                    const slot = slots[idx];
+                    const isGk = idx === 0;
+                    const hasName = Boolean(p && p.name && p.name.trim());
+                    const avg = hasName ? getPlayerAverage(p, isGk).toFixed(1) : '—';
+
+                    return `
+                        <div class="player-card" data-starter-idx="${idx}" style="cursor:pointer;">
+                            <div class="card-top">
+                                <div class="card-avatar ${isGk ? 'is-gk' : ''}">${hasName ? escapeHtml(p.number || (idx + 1)) : '+'}</div>
+                                <div class="card-info">
+                                    <div class="card-name">${hasName ? escapeHtml(p.name) : 'Posição livre'}</div>
+                                    <div class="card-sub">
+                                        <span class="role-chip ${isGk ? 'is-gk' : ''}">${slot.role}</span>
+                                        <span>${hasName ? (isGk ? 'Goleiro Titular' : 'Titular') : 'Toque para escalar'}</span>
+                                    </div>
+                                </div>
+                                <div class="card-avg">★ ${avg}</div>
+                            </div>
+                            ${hasName ? buildSkillBarsHtml(p, isGk) : ''}
+                        </div>
+                    `;
+                }).join('');
+
+                if (state.reserves.length === 0) {
+                    reservesEl.innerHTML = '<div class="empty-box">Banco de reservas vazio.</div>';
+                } else {
+                    reservesEl.innerHTML = state.reserves.map(r => {
+                        const isGk = r.prefRole === 'GOL';
+                        const avg = getPlayerAverage(r, isGk).toFixed(1);
+                        return `
+                            <div class="player-card" data-edit-reserve="${escapeHtml(r.id)}" style="cursor:pointer;">
+                                <div class="card-top">
+                                    <div class="card-avatar ${isGk ? 'is-gk' : ''}">${escapeHtml(r.number || '-')}</div>
+                                    <div class="card-info">
+                                        <div class="card-name">${escapeHtml(r.name)}</div>
+                                        <div class="card-sub">
+                                            <span class="role-chip ${isGk ? 'is-gk' : ''}">${escapeHtml(r.prefRole || 'MEI')}</span>
+                                            <span>Reserva</span>
+                                        </div>
+                                    </div>
+                                    <div class="card-avg">★ ${avg}</div>
+                                </div>
+                                ${buildSkillBarsHtml(r, isGk)}
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+
+            function renderAll() {
+                renderHeader();
+                renderPitch();
+                renderReserves();
+                renderSquad();
+            }
+
+            // =========================================================================
+            // CONTROLE DE BOTTOM SHEETS
+            // =========================================================================
+            function showSheet(id) {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('open');
+            }
+
+            function hideSheet(id) {
+                const el = document.getElementById(id);
+                if (el) el.classList.remove('open');
+            }
+
+            function isEditorGk() {
+                if (editorCtx.mode === 'starter') return editorCtx.index === 0;
+                return editorCtx.prefRole === 'GOL';
+            }
+
+            function renderEditorSkills() {
+                const isGk = isEditorGk();
+                const defs = getSkillDefs(isGk);
+                const listEl = document.getElementById('skillsEditorList');
+                const titleEl = document.getElementById('skillsBoxTitle');
+                const avgEl = document.getElementById('sheetAvgBadge');
+
+                titleEl.textContent = isGk ? 'Métricas de Goleiro (1 a 5 ★)' : 'Habilidades de Linha (1 a 5 ★)';
+
+                let sum = 0;
+                listEl.innerHTML = defs.map(def => {
+                    const val = Number(editorCtx.skills[def.key]) || 3;
+                    editorCtx.skills[def.key] = val;
+                    sum += val;
+
+                    let starsHtml = '';
+                    for (let i = 1; i <= 5; i++) {
+                        starsHtml += `
+                            <button
+                                type="button"
+                                class="star-btn ${i <= val ? 'filled' : ''}"
+                                data-skill-key="${def.key}"
+                                data-star-val="${i}"
+                                aria-label="${def.label} ${i} estrelas"
+                            >
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                                </svg>
+                            </button>
+                        `;
+                    }
+
+                    return `
+                        <div class="star-row">
+                            <span class="star-row-label">${def.label}</span>
+                            <div class="stars-group">${starsHtml}</div>
+                        </div>
+                    `;
+                }).join('');
+
+                avgEl.textContent = `★ ${(sum / defs.length).toFixed(1)}`;
+            }
+
+            function renderRoleSelector() {
+                document.querySelectorAll('#roleSelector .role-opt').forEach(btn => {
+                    const role = btn.dataset.role;
+                    const active = role === editorCtx.prefRole;
+                    btn.classList.toggle('active', active);
+                    btn.classList.toggle('is-gk', role === 'GOL');
+                });
+            }
+
+            function openStarterEditor(idx) {
+                const slots = FORMATIONS[state.formation] || FORMATIONS['4-3-3'];
+                const slot = slots[idx];
+                const player = state.players[idx] || { name: '', number: idx + 1, skills: {} };
+                const isGk = idx === 0;
+
+                editorCtx = {
+                    mode: 'starter',
+                    index: idx,
+                    reserveId: null,
+                    prefRole: slot.role,
+                    skills: Object.assign({}, ensurePlayerSkills(player, isGk))
+                };
+
+                document.getElementById('sheetTitle').textContent = player.name ? player.name : 'Escalar Jogador';
+                document.getElementById('sheetSubtitle').textContent = `Titular • Posição ${slot.role}`;
+                document.getElementById('inputPlayerName').value = player.name || '';
+                document.getElementById('inputPlayerNumber').value = player.number || (idx + 1);
+                document.getElementById('reserveRoleGroup').style.display = 'none';
+                document.getElementById('btnSwapFromStarter').style.display = state.reserves.length > 0 ? 'block' : 'none';
+                document.getElementById('btnRemovePlayer').style.display = player.name ? 'inline-block' : 'none';
+                document.getElementById('btnRemovePlayer').textContent = 'Esvaziar';
+
+                renderEditorSkills();
+                showSheet('playerSheet');
+            }
+
+            function openReserveEditor(reserveId) {
+                const existing = reserveId ? state.reserves.find(r => r.id === reserveId) : null;
+
+                if (existing) {
+                    const isGk = existing.prefRole === 'GOL';
+                    editorCtx = {
+                        mode: 'reserve',
+                        index: -1,
+                        reserveId: existing.id,
+                        prefRole: existing.prefRole || 'MEI',
+                        skills: Object.assign({}, ensurePlayerSkills(existing, isGk))
+                    };
+                    document.getElementById('sheetTitle').textContent = existing.name;
+                    document.getElementById('sheetSubtitle').textContent = 'Editar Jogador Reserva';
+                    document.getElementById('inputPlayerName').value = existing.name;
+                    document.getElementById('inputPlayerNumber').value = existing.number || '';
+                    document.getElementById('btnRemovePlayer').style.display = 'inline-block';
+                    document.getElementById('btnRemovePlayer').textContent = 'Excluir';
+                } else {
+                    editorCtx = {
+                        mode: 'new-reserve',
+                        index: -1,
+                        reserveId: null,
+                        prefRole: 'MEI',
+                        skills: defaultSkills(false)
+                    };
+                    document.getElementById('sheetTitle').textContent = 'Novo Reserva';
+                    document.getElementById('sheetSubtitle').textContent = 'Adicionar ao banco de reservas';
+                    document.getElementById('inputPlayerName').value = '';
+                    document.getElementById('inputPlayerNumber').value = state.reserves.length + 12;
+                    document.getElementById('btnRemovePlayer').style.display = 'none';
+                }
+
+                document.getElementById('reserveRoleGroup').style.display = 'flex';
+                document.getElementById('btnSwapFromStarter').style.display = 'none';
+
+                renderRoleSelector();
+                renderEditorSkills();
+                showSheet('playerSheet');
+            }
+
+            function saveEditorPlayer() {
+                const name = document.getElementById('inputPlayerName').value.trim();
+                const numVal = parseInt(document.getElementById('inputPlayerNumber').value, 10);
+                const number = Number.isFinite(numVal) && numVal >= 1 && numVal <= 99 ? numVal : '';
+
+                if (!name) {
+                    showToast('Digite o nome do jogador');
+                    document.getElementById('inputPlayerName').focus();
+                    return;
+                }
+
+                if (editorCtx.mode === 'starter') {
+                    state.players[editorCtx.index] = {
+                        name,
+                        number: number || (editorCtx.index + 1),
+                        skills: Object.assign({}, editorCtx.skills)
+                    };
+                    showToast(`${name} atualizado no time!`);
+                } else if (editorCtx.mode === 'reserve') {
+                    const idx = state.reserves.findIndex(r => r.id === editorCtx.reserveId);
+                    if (idx !== -1) {
+                        state.reserves[idx] = {
+                            id: editorCtx.reserveId,
+                            name,
+                            number: number || 12,
+                            prefRole: editorCtx.prefRole,
+                            skills: Object.assign({}, editorCtx.skills)
+                        };
+                    }
+                    showToast(`${name} atualizado no banco!`);
+                } else {
+                    state.reserves.push({
+                        id: 'res_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                        name,
+                        number: number || (state.reserves.length + 12),
+                        prefRole: editorCtx.prefRole,
+                        skills: Object.assign({}, editorCtx.skills)
+                    });
+                    showToast(`${name} adicionado aos reservas!`);
+                }
+
+                hideSheet('playerSheet');
+                renderAll();
+                saveState();
+            }
+
+            function removeEditorPlayer() {
+                if (editorCtx.mode === 'starter') {
+                    state.players[editorCtx.index] = {
+                        name: '',
+                        number: editorCtx.index + 1,
+                        skills: defaultSkills(editorCtx.index === 0)
+                    };
+                    showToast('Posição esvaziada');
+                } else if (editorCtx.mode === 'reserve') {
+                    state.reserves = state.reserves.filter(r => r.id !== editorCtx.reserveId);
+                    showToast('Reserva removido');
+                }
+                hideSheet('playerSheet');
+                renderAll();
+                saveState();
+            }
+
+            // =========================================================================
+            // SUBSTITUIÇÕES ENTRE TITULARES E RESERVAS
+            // =========================================================================
+            function openSwapForReserve(reserveId) {
+                const reserve = state.reserves.find(r => r.id === reserveId);
+                if (!reserve) return;
+
+                const slots = FORMATIONS[state.formation] || FORMATIONS['4-3-3'];
+                document.getElementById('swapTitle').textContent = `Escalar ${reserve.name}`;
+                document.getElementById('swapSubtitle').textContent = 'Escolha qual titular vai para o banco';
+
+                const listEl = document.getElementById('swapList');
+                listEl.innerHTML = slots.map((slot, idx) => {
+                    const starter = state.players[idx];
+                    const hasName = Boolean(starter && starter.name && starter.name.trim());
+                    const avg = hasName ? getPlayerAverage(starter, idx === 0).toFixed(1) : '—';
+                    return `
+                        <button type="button" class="swap-option" data-do-swap-starter="${idx}" data-do-swap-reserve="${escapeHtml(reserve.id)}">
+                            <div>
+                                <div style="font-weight:700;font-size:14px;">${hasName ? escapeHtml(starter.name) : 'Posição livre'}</div>
+                                <div style="font-size:11px;color:#94a3b8;">${slot.role} • Camisa ${hasName ? escapeHtml(starter.number || (idx + 1)) : '-'}</div>
+                            </div>
+                            <span class="card-avg">★ ${avg}</span>
+                        </button>
+                    `;
+                }).join('');
+
+                showSheet('swapSheet');
+            }
+
+            function openSwapForStarter(starterIdx) {
+                const slots = FORMATIONS[state.formation] || FORMATIONS['4-3-3'];
+                const slot = slots[starterIdx];
+                const starter = state.players[starterIdx];
+
+                document.getElementById('swapTitle').textContent = `Substituir ${starter.name || slot.role}`;
+                document.getElementById('swapSubtitle').textContent = 'Escolha quem entra do banco';
+
+                const listEl = document.getElementById('swapList');
+                listEl.innerHTML = state.reserves.map(r => {
+                    const isGk = r.prefRole === 'GOL';
+                    const avg = getPlayerAverage(r, isGk).toFixed(1);
+                    return `
+                        <button type="button" class="swap-option" data-do-swap-starter="${starterIdx}" data-do-swap-reserve="${escapeHtml(r.id)}">
+                            <div>
+                                <div style="font-weight:700;font-size:14px;">${escapeHtml(r.name)}</div>
+                                <div style="font-size:11px;color:#94a3b8;">${escapeHtml(r.prefRole || 'MEI')} • Camisa ${escapeHtml(r.number || '-')}</div>
+                            </div>
+                            <span class="card-avg">★ ${avg}</span>
+                        </button>
+                    `;
+                }).join('');
+
+                showSheet('swapSheet');
+            }
+
+            function executeSwap(starterIdx, reserveId) {
+                const resIdx = state.reserves.findIndex(r => r.id === reserveId);
+                if (resIdx === -1) return;
+
+                const incoming = state.reserves[resIdx];
+                const outgoing = state.players[starterIdx];
+                const slots = FORMATIONS[state.formation] || FORMATIONS['4-3-3'];
+                const slotRole = slots[starterIdx].role;
+
+                const newStarter = {
+                    name: incoming.name,
+                    number: incoming.number || (starterIdx + 1),
+                    skills: Object.assign({}, incoming.skills)
+                };
+                ensurePlayerSkills(newStarter, starterIdx === 0);
+                state.players[starterIdx] = newStarter;
+
+                if (outgoing && outgoing.name && outgoing.name.trim()) {
+                    const outRole = starterIdx === 0 ? 'GOL' : (slotRole.includes('ZAG') || slotRole === 'LD' || slotRole === 'LE' ? 'DEF' : (slotRole === 'ATA' || slotRole === 'PD' || slotRole === 'PE' ? 'ATA' : 'MEI'));
+                    const movedToBench = {
+                        id: incoming.id,
+                        name: outgoing.name,
+                        number: outgoing.number || (starterIdx + 1),
+                        prefRole: outRole,
+                        skills: Object.assign({}, outgoing.skills)
+                    };
+                    ensurePlayerSkills(movedToBench, outRole === 'GOL');
+                    state.reserves[resIdx] = movedToBench;
+                } else {
+                    state.reserves.splice(resIdx, 1);
+                }
+
+                hideSheet('swapSheet');
+                hideSheet('playerSheet');
+                renderAll();
+                saveState();
+                showToast(`${incoming.name} entrou em campo!`);
+            }
+
+            function openConfirm(title, desc, onConfirm) {
+                document.getElementById('confirmTitle').textContent = title;
+                document.getElementById('confirmDesc').textContent = desc;
+                pendingConfirmFn = onConfirm;
+                showSheet('confirmSheet');
+            }
+
+            // =========================================================================
+            // EVENTOS
+            // =========================================================================
+            document.getElementById('teamNameInput').addEventListener('input', (e) => {
+                state.teamName = e.target.value;
+                saveState();
+            });
+
+            document.getElementById('formationBar').addEventListener('click', (e) => {
+                const btn = e.target.closest('.formation-btn');
+                if (!btn) return;
+                const form = btn.dataset.formation;
+                if (FORMATIONS[form]) {
+                    state.formation = form;
+                    renderAll();
+                    saveState();
+                    showToast(`Formação ${form} aplicada`);
+                }
+            });
+
+            document.querySelectorAll('.nav-item').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const tab = btn.dataset.tab;
+                    document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b === btn));
+                    document.querySelectorAll('.tab-view').forEach(v => v.classList.toggle('active', v.id === 'view-' + tab));
+                });
+            });
+
+            // Cliques no campo e no elenco (delegação)
+            document.getElementById('pitchPlayers').addEventListener('click', (e) => {
+                const node = e.target.closest('[data-starter-idx]');
+                if (node) openStarterEditor(Number(node.dataset.starterIdx));
+            });
+
+            document.getElementById('squadStartersList').addEventListener('click', (e) => {
+                const card = e.target.closest('[data-starter-idx]');
+                if (card) openStarterEditor(Number(card.dataset.starterIdx));
+            });
+
+            document.getElementById('squadReservesList').addEventListener('click', (e) => {
+                const card = e.target.closest('[data-edit-reserve]');
+                if (card) openReserveEditor(card.dataset.editReserve);
+            });
+
+            document.getElementById('reservesList').addEventListener('click', (e) => {
+                const swapBtn = e.target.closest('[data-swap-reserve]');
+                if (swapBtn) {
+                    openSwapForReserve(swapBtn.dataset.swapReserve);
+                    return;
+                }
+                const editBtn = e.target.closest('[data-edit-reserve]');
+                if (editBtn) {
+                    openReserveEditor(editBtn.dataset.editReserve);
+                }
+            });
+
+            document.getElementById('btnAddReserve').addEventListener('click', () => {
+                openReserveEditor(null);
+            });
+
+            document.getElementById('roleSelector').addEventListener('click', (e) => {
+                const btn = e.target.closest('.role-opt');
+                if (!btn) return;
+                editorCtx.prefRole = btn.dataset.role;
+                renderRoleSelector();
+                renderEditorSkills();
+            });
+
+            document.getElementById('skillsEditorList').addEventListener('click', (e) => {
+                const btn = e.target.closest('.star-btn');
+                if (!btn) return;
+                const key = btn.dataset.skillKey;
+                const val = Number(btn.dataset.starVal);
+                editorCtx.skills[key] = val;
+                renderEditorSkills();
+            });
+
+            document.getElementById('btnSavePlayer').addEventListener('click', saveEditorPlayer);
+            document.getElementById('btnRemovePlayer').addEventListener('click', removeEditorPlayer);
+
+            document.getElementById('btnSwapFromStarter').addEventListener('click', () => {
+                if (editorCtx.mode === 'starter') {
+                    openSwapForStarter(editorCtx.index);
+                }
+            });
+
+            document.getElementById('swapList').addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-do-swap-starter]');
+                if (!btn) return;
+                executeSwap(Number(btn.dataset.doSwapStarter), btn.dataset.doSwapReserve);
+            });
+
+            document.getElementById('btnResetDefault').addEventListener('click', () => {
+                openConfirm(
+                    'Restaurar Elenco Padrão',
+                    'Isso vai repor os 11 titulares e 5 reservas iniciais.',
+                    () => {
+                        state = createDefaultState();
+                        renderAll();
+                        saveState();
+                        showToast('Elenco padrão restaurado!');
+                    }
+                );
+            });
+
+            document.getElementById('btnClearAll').addEventListener('click', () => {
+                openConfirm(
+                    'Limpar Toda a Escalação',
+                    'Todos os titulares e reservas serão apagados.',
+                    () => {
+                        state.players = Array.from({ length: 11 }, (_, i) => ({
+                            name: '',
+                            number: i + 1,
+                            skills: defaultSkills(i === 0)
+                        }));
+                        state.reserves = [];
+                        renderAll();
+                        saveState();
+                        showToast('Escalação limpa!');
+                    }
+                );
+            });
+
+            document.getElementById('btnConfirmAction').addEventListener('click', () => {
+                hideSheet('confirmSheet');
+                if (typeof pendingConfirmFn === 'function') {
+                    pendingConfirmFn();
+                    pendingConfirmFn = null;
+                }
+            });
+
+            // Fechar Bottom Sheets pelo botão X ou clicando fora
+            document.querySelectorAll('[data-close]').forEach(btn => {
+                btn.addEventListener('click', () => hideSheet(btn.dataset.close));
+            });
+
+            document.querySelectorAll('.sheet-backdrop').forEach(backdrop => {
+                backdrop.addEventListener('click', (e) => {
+                    if (e.target === backdrop) {
+                        hideSheet(backdrop.id);
+                    }
+                });
+            });
+
+            // Inicialização
+            loadLocalState();
+            renderAll();
+            initOnlineSync();
+        })();
+    </script>
+</body>
+</html>
