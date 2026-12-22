@@ -1832,6 +1832,38 @@ button {
     color: #34d399;
 }
 
+.cloud-profile-box {
+    background: var(--bg-card);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.handle-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.18);
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    color: #34d399;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.shared-meta-tag {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-size: 9px;
+    font-weight: 800;
+    background: rgba(56, 189, 248, 0.16);
+    color: #38bdf8;
+}
+
 /* Toast de aviso */
 .toast {
     position: fixed;

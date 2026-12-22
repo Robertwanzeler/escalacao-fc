@@ -1,17 +1,19 @@
 import { CUSTOM_FIREBASE_CONFIG } from './config.js';
+import { sanitizeHandle } from './profile.js';
 import { sanitizeRoomId } from './state.js';
 
 // =========================================================================
-// SINCRONIZAÇÃO NA NUVEM (FIREBASE FIRESTORE POR SALA + DEBOUNCE)
+// SINCRONIZAÇÃO NA NUVEM (FIREBASE FIRESTORE POR SALA + PERFIS + DEBOUNCE)
 // =========================================================================
 
-export function createCloudSync({ getLocalState, onRemoteState, onStatus }) {
+export function createCloudSync({ getLocalState, onRemoteState, onStatus, onReady }) {
     let cloudDb = null;
     let fsMod = null;
     let authModRef = null;
     let authRef = null;
     let cloudDocRef = null;
     let unsubscribe = null;
+    let profileUnsubscribe = null;
     let cloudReady = false;
     let debounceTimer = null;
     let currentRoomId = 'time_principal';
@@ -98,6 +100,7 @@ export function createCloudSync({ getLocalState, onRemoteState, onStatus }) {
 
             cloudReady = true;
             subscribeToRoom(currentRoomId);
+            if (typeof onReady === 'function') onReady();
         } catch {
             cloudReady = false;
             emitStatus('', 'Salvo local');
@@ -180,6 +183,139 @@ export function createCloudSync({ getLocalState, onRemoteState, onStatus }) {
         }
     }
 
+    function subscribeCloudProfile(handle, onRemoteProfile) {
+        if (!cloudReady || !cloudDb || !fsMod) return;
+        const cleanHandle = sanitizeHandle(handle);
+        if (!cleanHandle) return;
+        if (profileUnsubscribe) {
+            profileUnsubscribe();
+            profileUnsubscribe = null;
+        }
+        const profRef = fsMod.doc(cloudDb, 'perfis', cleanHandle);
+        profileUnsubscribe = fsMod.onSnapshot(profRef, (snap) => {
+            if (snap.metadata && snap.metadata.hasPendingWrites) return;
+            if (snap.exists() && typeof onRemoteProfile === 'function') {
+                onRemoteProfile(snap.data());
+            }
+        });
+    }
+
+    async function loginCloudProfile({ handle, pin = '', localProfile, onRemoteProfile }) {
+        const cleanHandle = sanitizeHandle(handle);
+        if (cleanHandle.length < 2) {
+            return { ok: false, message: 'Apelido deve ter ao menos 2 letras/números' };
+        }
+        if (!cloudReady || !cloudDb || !fsMod) {
+            return { ok: false, message: 'Sem conexão com a nuvem no momento' };
+        }
+        try {
+            const profRef = fsMod.doc(cloudDb, 'perfis', cleanHandle);
+            const snap = await fsMod.getDoc(profRef);
+            const cleanPin = String(pin || '').replace(/\D+/g, '').slice(0, 4);
+
+            if (snap.exists()) {
+                const remote = snap.data();
+                const remotePin = String(remote.pin || '');
+                if (remotePin && remotePin !== cleanPin) {
+                    return { ok: false, message: 'PIN incorreto para este perfil' };
+                }
+                subscribeCloudProfile(cleanHandle, onRemoteProfile);
+                return { ok: true, profile: { ...remote, handle: cleanHandle }, isNew: false };
+            }
+
+            const payload = {
+                handle: cleanHandle,
+                pin: cleanPin,
+                coachName: localProfile?.coachName || cleanHandle,
+                coachPhoto: localProfile?.coachPhoto || '',
+                savedRooms: Array.isArray(localProfile?.savedRooms) ? localProfile.savedRooms : [],
+                sharedWithMe: Array.isArray(localProfile?.sharedWithMe) ? localProfile.sharedWithMe : [],
+                updatedAt: Date.now()
+            };
+            await fsMod.setDoc(profRef, payload);
+            subscribeCloudProfile(cleanHandle, onRemoteProfile);
+            return { ok: true, profile: payload, isNew: true };
+        } catch {
+            return { ok: false, message: 'Erro ao acessar perfil na nuvem' };
+        }
+    }
+
+    function saveCloudProfile(profile) {
+        const cleanHandle = sanitizeHandle(profile?.handle || '');
+        if (!cleanHandle || !cloudReady || !cloudDb || !fsMod) return;
+        const profRef = fsMod.doc(cloudDb, 'perfis', cleanHandle);
+        fsMod.setDoc(profRef, {
+            handle: cleanHandle,
+            pin: profile.pin || '',
+            coachName: profile.coachName || cleanHandle,
+            coachPhoto: profile.coachPhoto || '',
+            savedRooms: Array.isArray(profile.savedRooms) ? profile.savedRooms : [],
+            updatedAt: Date.now()
+        }, { merge: true }).catch(() => {});
+    }
+
+    function logoutCloudProfile() {
+        if (profileUnsubscribe) {
+            profileUnsubscribe();
+            profileUnsubscribe = null;
+        }
+    }
+
+    async function shareTeamWithProfile({ targetHandle, roomId, teamName, fromHandle, fromName, readOnly }) {
+        const cleanTarget = sanitizeHandle(targetHandle);
+        if (cleanTarget.length < 2) {
+            return { ok: false, message: 'Digite um @apelido válido' };
+        }
+        if (!cloudReady || !cloudDb || !fsMod) {
+            return { ok: false, message: 'Sem conexão com a nuvem no momento' };
+        }
+        try {
+            const targetRef = fsMod.doc(cloudDb, 'perfis', cleanTarget);
+            const snap = await fsMod.getDoc(targetRef);
+            if (!snap.exists()) {
+                return { ok: false, message: `Perfil @${cleanTarget} não encontrado` };
+            }
+            const data = snap.data();
+            const currentShared = Array.isArray(data.sharedWithMe) ? data.sharedWithMe : [];
+            const cleanRoom = sanitizeRoomId(roomId);
+            const nextShared = [
+                {
+                    roomId: cleanRoom,
+                    teamName: (teamName || cleanRoom).slice(0, 28),
+                    fromHandle: sanitizeHandle(fromHandle || ''),
+                    fromName: (fromName || 'Amigo').slice(0, 28),
+                    readOnly: Boolean(readOnly),
+                    sharedAt: Date.now()
+                },
+                ...currentShared.filter(s => s && s.roomId !== cleanRoom)
+            ].slice(0, 30);
+
+            await fsMod.setDoc(targetRef, {
+                sharedWithMe: nextShared,
+                updatedAt: Date.now()
+            }, { merge: true });
+
+            return { ok: true, targetHandle: cleanTarget };
+        } catch {
+            return { ok: false, message: 'Erro ao compartilhar com este perfil' };
+        }
+    }
+
+    function removeSharedFromCloudProfile(handle, roomId) {
+        const cleanHandle = sanitizeHandle(handle);
+        if (!cleanHandle || !cloudReady || !cloudDb || !fsMod) return;
+        const profRef = fsMod.doc(cloudDb, 'perfis', cleanHandle);
+        fsMod.getDoc(profRef).then((snap) => {
+            if (!snap.exists()) return;
+            const list = Array.isArray(snap.data().sharedWithMe) ? snap.data().sharedWithMe : [];
+            const cleanRoom = sanitizeRoomId(roomId);
+            return fsMod.setDoc(profRef, {
+                sharedWithMe: list.filter(s => s && s.roomId !== cleanRoom),
+                updatedAt: Date.now()
+            }, { merge: true });
+        }).catch(() => {});
+    }
+
     return {
         init,
         pushNow,
@@ -187,6 +323,12 @@ export function createCloudSync({ getLocalState, onRemoteState, onStatus }) {
         switchRoom,
         getCurrentUser,
         signInWithGoogle,
-        signOutGoogle
+        signOutGoogle,
+        subscribeCloudProfile,
+        loginCloudProfile,
+        saveCloudProfile,
+        logoutCloudProfile,
+        shareTeamWithProfile,
+        removeSharedFromCloudProfile
     };
 }

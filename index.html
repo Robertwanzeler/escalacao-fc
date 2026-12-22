@@ -296,6 +296,13 @@
                         <button type="button" id="btnNewTeam" class="btn-primary-sm">+ Novo Time</button>
                     </div>
                     <div id="teamsPageList" class="cards-stack"></div>
+
+                    <div id="sharedTeamsSection" style="display:none;flex-direction:column;gap:10px;margin-top:8px;">
+                        <div class="section-header">
+                            <span class="section-title">Compartilhados Comigo</span>
+                        </div>
+                        <div id="sharedTeamsList" class="cards-stack"></div>
+                    </div>
                 </div>
             </section>
         </main>
@@ -610,6 +617,24 @@
                     </div>
                 </div>
 
+                <div class="cloud-profile-box">
+                    <span class="field-label">Perfil na Nuvem (@apelido)</span>
+                    <div id="profileCloudLoggedOut" style="display:flex;flex-direction:column;gap:8px;">
+                        <div class="form-row" style="grid-template-columns:1fr 92px;">
+                            <input type="text" id="inputProfileHandle" class="field-input" placeholder="@seu-apelido" maxlength="24">
+                            <input type="password" id="inputProfilePin" class="field-input" placeholder="PIN (opc)" maxlength="4" inputmode="numeric">
+                        </div>
+                        <button type="button" id="btnProfileCloudLogin" class="btn-save" style="width:100%;">Entrar / Criar Perfil</button>
+                    </div>
+                    <div id="profileCloudLoggedIn" style="display:none;flex-direction:column;gap:8px;">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                            <span id="profileCloudBadge" class="handle-badge">@perfil</span>
+                            <button type="button" id="btnProfileCloudLogout" class="btn-mini">Sair</button>
+                        </div>
+                        <span style="font-size:11px;color:#94a3b8;">Seus times e compartilhamentos sincronizam em qualquer aparelho.</span>
+                    </div>
+                </div>
+
                 <div class="auth-status-box">
                     <div id="googleAuthInfo" style="font-size:12px;color:#cbd5e1;">Conta local no dispositivo</div>
                     <button type="button" id="btnGoogleAuth" class="btn-secondary" style="width:100%;">Entrar com Google</button>
@@ -620,6 +645,37 @@
                     <button type="button" id="btnSaveCurrentRoom" class="btn-mini">+ Salvar Atual</button>
                 </div>
                 <div id="savedRoomsList" class="cards-stack"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BOTTOM SHEET: ENVIAR ESCALAÇÃO PARA OUTRO PERFIL -->
+    <div id="shareProfileSheet" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="shareProfileTitle">
+        <div class="sheet-panel">
+            <div class="sheet-handle"></div>
+            <div class="sheet-header">
+                <div>
+                    <div id="shareProfileTitle" class="sheet-title">Enviar para Outro Perfil</div>
+                    <div id="shareProfileSub" class="sheet-subtitle">Escalação</div>
+                </div>
+                <button type="button" class="sheet-close" data-close="shareProfileSheet" aria-label="Fechar">×</button>
+            </div>
+            <div class="sheet-body">
+                <div class="field-group">
+                    <label class="field-label" for="inputTargetHandle">Apelido do amigo (@)</label>
+                    <input type="text" id="inputTargetHandle" class="field-input" placeholder="Ex: @joao" maxlength="24">
+                </div>
+                <div class="field-group">
+                    <span class="field-label">Permissão</span>
+                    <div class="foot-selector" id="sharePermissionGroup" style="grid-template-columns:1fr 1fr;">
+                        <button type="button" class="role-opt active" data-share-ro="0">Colaborador (Edita)</button>
+                        <button type="button" class="role-opt" data-share-ro="1">Somente Leitura</button>
+                    </div>
+                </div>
+            </div>
+            <div class="sheet-footer">
+                <button type="button" class="btn-secondary" data-close="shareProfileSheet">Cancelar</button>
+                <button type="button" id="btnConfirmShareProfile" class="btn-save">Enviar Escalação</button>
             </div>
         </div>
     </div>

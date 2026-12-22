@@ -6,17 +6,35 @@ import { sanitizeRoomId } from './state.js';
 
 const PROFILE_STORAGE_KEY = 'escalacao_fc_user_profile_v1';
 
+export function sanitizeHandle(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    return raw
+        .trim()
+        .toLowerCase()
+        .replace(/^@+/, '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9_-]+/g, '')
+        .slice(0, 24);
+}
+
 export function getDefaultProfile() {
     return {
+        handle: '',
+        pin: '',
         coachName: 'Técnico',
         coachPhoto: '',
-        savedRooms: []
+        savedRooms: [],
+        sharedWithMe: []
     };
 }
 
 export function sanitizeProfile(raw) {
     const def = getDefaultProfile();
     if (!raw || typeof raw !== 'object') return def;
+
+    const handle = sanitizeHandle(raw.handle || '');
+    const pin = typeof raw.pin === 'string' ? raw.pin.replace(/\D+/g, '').slice(0, 4) : '';
 
     const coachName = typeof raw.coachName === 'string' && raw.coachName.trim()
         ? raw.coachName.trim().slice(0, 28)
@@ -37,7 +55,21 @@ export function sanitizeProfile(raw) {
             .slice(0, 20)
         : [];
 
-    return { coachName, coachPhoto, savedRooms };
+    const sharedWithMe = Array.isArray(raw.sharedWithMe)
+        ? raw.sharedWithMe
+            .filter(s => s && s.roomId)
+            .map(s => ({
+                roomId: sanitizeRoomId(s.roomId),
+                teamName: typeof s.teamName === 'string' && s.teamName.trim() ? s.teamName.trim().slice(0, 28) : sanitizeRoomId(s.roomId),
+                fromHandle: sanitizeHandle(s.fromHandle || ''),
+                fromName: typeof s.fromName === 'string' ? s.fromName.trim().slice(0, 28) : '',
+                readOnly: Boolean(s.readOnly),
+                sharedAt: Number(s.sharedAt) || Date.now()
+            }))
+            .slice(0, 30)
+        : [];
+
+    return { handle, pin, coachName, coachPhoto, savedRooms, sharedWithMe };
 }
 
 export function loadUserProfile() {
@@ -84,6 +116,15 @@ export function removeSavedRoom(profile, roomId) {
     return saveUserProfile({
         ...clean,
         savedRooms: clean.savedRooms.filter(r => r.roomId !== cleanRoom)
+    });
+}
+
+export function removeSharedRoom(profile, roomId) {
+    const cleanRoom = sanitizeRoomId(roomId);
+    const clean = sanitizeProfile(profile);
+    return saveUserProfile({
+        ...clean,
+        sharedWithMe: clean.sharedWithMe.filter(s => s.roomId !== cleanRoom)
     });
 }
 

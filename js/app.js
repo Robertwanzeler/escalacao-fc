@@ -3,7 +3,16 @@ import { autoPickBestLineup, autoPickMixedLineup, drawBalancedTeams, formatDrawF
 import { exportLineupPng, exportPlayerCardPng } from './export.js';
 import { createCloudSync } from './firebase.js';
 import { formatTimer, playWhistleSound } from './match.js';
-import { addSavedRoom, ensureRoomInProfile, generateUniqueRoomId, loadUserProfile, removeSavedRoom, saveUserProfile } from './profile.js';
+import {
+    addSavedRoom,
+    ensureRoomInProfile,
+    generateUniqueRoomId,
+    loadUserProfile,
+    removeSavedRoom,
+    removeSharedRoom,
+    saveUserProfile,
+    sanitizeProfile
+} from './profile.js';
 import {
     buildRoomShareUrl,
     calcPlayerAvg,
@@ -45,6 +54,8 @@ import {
     let newTeamDraft = { modality: '11', jerseyTheme: 'royal', base: 'empty' };
     let editingContext = null;
     let viewingCardContext = null;
+    let shareTargetContext = null;
+    let shareReadOnlyFlag = false;
     let confirmCallback = null;
     let toastTimer = null;
     let drawSelection = new Set();
@@ -130,6 +141,8 @@ import {
         btnBackToPitch: document.getElementById('btnBackToPitch'),
         btnNewTeam: document.getElementById('btnNewTeam'),
         teamsPageList: document.getElementById('teamsPageList'),
+        sharedTeamsSection: document.getElementById('sharedTeamsSection'),
+        sharedTeamsList: document.getElementById('sharedTeamsList'),
         btnExportJson: document.getElementById('btnExportJson'),
         btnImportJson: document.getElementById('btnImportJson'),
         inputImportJson: document.getElementById('inputImportJson'),
@@ -169,6 +182,13 @@ import {
 
         // Profile Sheet
         profileSheet: document.getElementById('profileSheet'),
+        profileCloudLoggedOut: document.getElementById('profileCloudLoggedOut'),
+        profileCloudLoggedIn: document.getElementById('profileCloudLoggedIn'),
+        inputProfileHandle: document.getElementById('inputProfileHandle'),
+        inputProfilePin: document.getElementById('inputProfilePin'),
+        btnProfileCloudLogin: document.getElementById('btnProfileCloudLogin'),
+        profileCloudBadge: document.getElementById('profileCloudBadge'),
+        btnProfileCloudLogout: document.getElementById('btnProfileCloudLogout'),
         coachPhotoPreview: document.getElementById('coachPhotoPreview'),
         inputCoachName: document.getElementById('inputCoachName'),
         btnPickCoachPhoto: document.getElementById('btnPickCoachPhoto'),
@@ -178,6 +198,13 @@ import {
         btnGoogleAuth: document.getElementById('btnGoogleAuth'),
         btnSaveCurrentRoom: document.getElementById('btnSaveCurrentRoom'),
         savedRoomsList: document.getElementById('savedRoomsList'),
+
+        // Share Profile Sheet
+        shareProfileSheet: document.getElementById('shareProfileSheet'),
+        shareProfileSub: document.getElementById('shareProfileSub'),
+        inputTargetHandle: document.getElementById('inputTargetHandle'),
+        sharePermissionGroup: document.getElementById('sharePermissionGroup'),
+        btnConfirmShareProfile: document.getElementById('btnConfirmShareProfile'),
 
         // Swap Sheet
         swapSheet: document.getElementById('swapSheet'),
@@ -224,6 +251,22 @@ import {
         toast: document.getElementById('toast')
     };
 
+    function handleRemoteProfile(remoteData) {
+        if (!remoteData) return;
+        const prevSharedLen = (userProfile.sharedWithMe || []).length;
+        userProfile = saveUserProfile({
+            ...remoteData,
+            handle: userProfile.handle || remoteData.handle,
+            pin: userProfile.pin || remoteData.pin
+        });
+        renderHeaderProfile();
+        if (activeTab === 'teams') renderTeamsPage();
+        if (el.profileSheet.classList.contains('open')) openProfileSheet();
+        if ((userProfile.sharedWithMe || []).length > prevSharedLen) {
+            showToast('Você recebeu uma nova escalação compartilhada!');
+        }
+    }
+
     const cloudSync = createCloudSync({
         getLocalState: () => state,
         onRemoteState: (remoteData) => {
@@ -232,7 +275,12 @@ import {
             syncDrawSelectionWithSquad();
             renderAll();
         },
-        onStatus: setStatus
+        onStatus: setStatus,
+        onReady: () => {
+            if (userProfile.handle) {
+                cloudSync.subscribeCloudProfile(userProfile.handle, handleRemoteProfile);
+            }
+        }
     });
 
     // =========================================================================
@@ -343,7 +391,11 @@ import {
         if (isReadOnly) return;
         state.updatedAt = Date.now();
         saveLocalState(currentRoomId, state);
+        const prevRoomsJson = JSON.stringify(userProfile.savedRooms);
         userProfile = ensureRoomInProfile(userProfile, currentRoomId, state.teamName);
+        if (userProfile.handle && JSON.stringify(userProfile.savedRooms) !== prevRoomsJson) {
+            cloudSync.saveCloudProfile(userProfile);
+        }
         if (cloud === 'now') {
             cloudSync.pushNow(state);
         } else if (cloud === 'debounce') {
@@ -770,12 +822,40 @@ import {
                     <div class="card-actions">
                         <button type="button" class="btn-card ${isActive ? '' : 'accent'}" data-team-open="${escapeHtml(r.roomId)}">${isActive ? 'Ver Campo' : 'Abrir'}</button>
                         ${!isReadOnly ? `<button type="button" class="btn-card" data-team-dup="${escapeHtml(r.roomId)}">Duplicar</button>` : ''}
+                        <button type="button" class="btn-card" data-team-share="${escapeHtml(r.roomId)}">Enviar</button>
                         <button type="button" class="btn-card" data-team-link="${escapeHtml(r.roomId)}">Link</button>
                         ${(!isReadOnly && rooms.length > 1) ? `<button type="button" class="btn-card" style="color:#fca5a5;" data-team-del="${escapeHtml(r.roomId)}">Excluir</button>` : ''}
                     </div>
                 </div>
             `;
         }).join('');
+
+        const sharedList = userProfile.sharedWithMe || [];
+        if (sharedList.length === 0) {
+            el.sharedTeamsSection.style.display = 'none';
+        } else {
+            el.sharedTeamsSection.style.display = 'flex';
+            el.sharedTeamsList.innerHTML = sharedList.map(s => `
+                <div class="team-page-card">
+                    <div class="card-top">
+                        <div class="card-info">
+                            <div class="card-name">
+                                ${escapeHtml(s.teamName)}
+                                <span class="shared-meta-tag" style="margin-left:6px;">${s.readOnly ? 'Somente Leitura' : 'Colaborador'}</span>
+                            </div>
+                            <div class="card-sub">
+                                <span>Enviado por ${s.fromHandle ? `@${escapeHtml(s.fromHandle)}` : escapeHtml(s.fromName || 'Amigo')}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-actions">
+                        <button type="button" class="btn-card accent" data-shared-open="${escapeHtml(s.roomId)}" data-shared-ro="${s.readOnly ? '1' : '0'}">Abrir</button>
+                        <button type="button" class="btn-card" data-shared-copy="${escapeHtml(s.roomId)}" data-shared-name="${escapeHtml(s.teamName)}">Copiar p/ Mim</button>
+                        <button type="button" class="btn-card" style="color:#fca5a5;" data-shared-del="${escapeHtml(s.roomId)}">×</button>
+                    </div>
+                </div>
+            `).join('');
+        }
     }
 
     function setActiveTab(tab) {
@@ -1360,6 +1440,15 @@ import {
     }
 
     function openProfileSheet() {
+        if (userProfile.handle) {
+            el.profileCloudLoggedOut.style.display = 'none';
+            el.profileCloudLoggedIn.style.display = 'flex';
+            el.profileCloudBadge.textContent = `@${userProfile.handle}`;
+        } else {
+            el.profileCloudLoggedOut.style.display = 'flex';
+            el.profileCloudLoggedIn.style.display = 'none';
+        }
+
         const googleUser = cloudSync.getCurrentUser();
         el.inputCoachName.value = userProfile.coachName || googleUser?.displayName || 'Técnico';
         const photo = userProfile.coachPhoto || googleUser?.photoURL || '';
@@ -1765,11 +1854,23 @@ import {
 
         saveLocalState(newRoomId, newState);
         userProfile = addSavedRoom(userProfile, newRoomId, name);
+        cloudSync.saveCloudProfile(userProfile);
         hideSheet(el.newTeamSheet);
         switchToRoom(newRoomId);
         cloudSync.pushNow(newState);
         setActiveTab('pitch');
     });
+
+    function openShareProfileSheet(roomId, teamName) {
+        shareTargetContext = { roomId, teamName };
+        shareReadOnlyFlag = false;
+        el.shareProfileSub.textContent = teamName || roomId;
+        el.inputTargetHandle.value = '';
+        el.sharePermissionGroup.querySelectorAll('[data-share-ro]').forEach(b => {
+            b.classList.toggle('active', b.dataset.shareRo === '0');
+        });
+        showSheet(el.shareProfileSheet);
+    }
 
     el.teamsPageList.addEventListener('click', (e) => {
         const openBtn = e.target.closest('[data-team-open]');
@@ -1777,6 +1878,14 @@ import {
             const roomId = openBtn.dataset.teamOpen;
             if (roomId !== currentRoomId) switchToRoom(roomId);
             setActiveTab('pitch');
+            return;
+        }
+
+        const shareBtn = e.target.closest('[data-team-share]');
+        if (shareBtn) {
+            const rid = shareBtn.dataset.teamShare;
+            const tState = rid === currentRoomId ? state : loadLocalState(rid);
+            openShareProfileSheet(rid, tState.teamName || rid);
             return;
         }
 
@@ -1799,6 +1908,7 @@ import {
             });
             saveLocalState(newId, cloned);
             userProfile = addSavedRoom(userProfile, newId, copyName);
+            cloudSync.saveCloudProfile(userProfile);
             switchToRoom(newId);
             cloudSync.pushNow(cloned);
             setActiveTab('pitch');
@@ -1810,12 +1920,92 @@ import {
             const targetId = delBtn.dataset.teamDel;
             openConfirm('Remover Time da Lista', 'O time será removido da sua lista de Meus Times.', () => {
                 userProfile = removeSavedRoom(userProfile, targetId);
+                cloudSync.saveCloudProfile(userProfile);
                 if (targetId === currentRoomId && userProfile.savedRooms.length > 0) {
                     switchToRoom(userProfile.savedRooms[0].roomId);
                 }
                 renderTeamsPage();
                 showToast('Time removido da lista');
             });
+        }
+    });
+
+    el.sharedTeamsList.addEventListener('click', (e) => {
+        const openBtn = e.target.closest('[data-shared-open]');
+        if (openBtn) {
+            const roomId = openBtn.dataset.sharedOpen;
+            const ro = openBtn.dataset.sharedRo === '1';
+            if (ro) {
+                window.location.href = buildRoomShareUrl(roomId, { readOnly: true });
+                return;
+            }
+            switchToRoom(roomId);
+            setActiveTab('pitch');
+            return;
+        }
+
+        const copyBtn = e.target.closest('[data-shared-copy]');
+        if (copyBtn) {
+            const srcId = copyBtn.dataset.sharedCopy;
+            const baseName = `${copyBtn.dataset.sharedName || 'Time'} (Meu)`.slice(0, 28);
+            const newId = generateUniqueRoomId(baseName, userProfile.savedRooms);
+            const srcState = loadLocalState(srcId);
+            const cloned = sanitizeState({
+                ...JSON.parse(JSON.stringify(srcState)),
+                teamName: baseName,
+                updatedAt: Date.now()
+            });
+            saveLocalState(newId, cloned);
+            userProfile = addSavedRoom(userProfile, newId, baseName);
+            cloudSync.saveCloudProfile(userProfile);
+            switchToRoom(newId);
+            cloudSync.pushNow(cloned);
+            setActiveTab('pitch');
+            showToast('Time copiado para Meus Times!');
+            return;
+        }
+
+        const delBtn = e.target.closest('[data-shared-del]');
+        if (delBtn) {
+            const rid = delBtn.dataset.sharedDel;
+            userProfile = removeSharedRoom(userProfile, rid);
+            if (userProfile.handle) {
+                cloudSync.removeSharedFromCloudProfile(userProfile.handle, rid);
+            }
+            renderTeamsPage();
+            showToast('Removido de Compartilhados');
+        }
+    });
+
+    el.sharePermissionGroup.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-share-ro]');
+        if (!btn) return;
+        shareReadOnlyFlag = btn.dataset.shareRo === '1';
+        el.sharePermissionGroup.querySelectorAll('[data-share-ro]').forEach(b => {
+            b.classList.toggle('active', b === btn);
+        });
+    });
+
+    el.btnConfirmShareProfile.addEventListener('click', async () => {
+        if (!shareTargetContext) return;
+        const target = el.inputTargetHandle.value.trim();
+        if (!target) {
+            showToast('Digite o @apelido do amigo');
+            return;
+        }
+        const res = await cloudSync.shareTeamWithProfile({
+            targetHandle: target,
+            roomId: shareTargetContext.roomId,
+            teamName: shareTargetContext.teamName,
+            fromHandle: userProfile.handle,
+            fromName: userProfile.coachName,
+            readOnly: shareReadOnlyFlag
+        });
+        if (res.ok) {
+            hideSheet(el.shareProfileSheet);
+            showToast(`Escalação enviada para @${res.targetHandle}!`);
+        } else {
+            showToast(res.message || 'Erro ao enviar');
         }
     });
 
@@ -1963,8 +2153,43 @@ import {
 
     // Perfil do Técnico / Usuário
     el.btnUserProfile.addEventListener('click', openProfileSheet);
+    el.btnProfileCloudLogin.addEventListener('click', async () => {
+        const handle = el.inputProfileHandle.value.trim();
+        const pin = el.inputProfilePin.value.trim();
+        const res = await cloudSync.loginCloudProfile({
+            handle,
+            pin,
+            localProfile: userProfile,
+            onRemoteProfile: handleRemoteProfile
+        });
+        if (!res.ok) {
+            showToast(res.message || 'Erro ao entrar no perfil');
+            return;
+        }
+        userProfile = saveUserProfile(sanitizeProfile({
+            ...res.profile,
+            pin: pin || res.profile.pin || ''
+        }));
+        el.inputProfileHandle.value = '';
+        el.inputProfilePin.value = '';
+        renderHeaderProfile();
+        openProfileSheet();
+        if (activeTab === 'teams') renderTeamsPage();
+        showToast(res.isNew ? `Perfil @${userProfile.handle} criado na nuvem!` : `Bem-vindo, @${userProfile.handle}!`);
+    });
+
+    el.btnProfileCloudLogout.addEventListener('click', () => {
+        cloudSync.logoutCloudProfile();
+        userProfile = saveUserProfile({ ...userProfile, handle: '', pin: '', sharedWithMe: [] });
+        renderHeaderProfile();
+        openProfileSheet();
+        if (activeTab === 'teams') renderTeamsPage();
+        showToast('Desconectado do perfil na nuvem');
+    });
+
     el.inputCoachName.addEventListener('input', () => {
         userProfile = saveUserProfile({ ...userProfile, coachName: el.inputCoachName.value || 'Técnico' });
+        cloudSync.saveCloudProfile(userProfile);
     });
 
     el.btnPickCoachPhoto.addEventListener('click', () => el.inputCoachPhoto.click());
@@ -2378,7 +2603,7 @@ import {
         });
     });
 
-    [el.playerSheet, el.playerCardSheet, el.profileSheet, el.newTeamSheet, el.swapSheet, el.roomSheet, el.jerseySheet, el.goalSheet, el.confirmSheet].forEach(sheet => {
+    [el.playerSheet, el.playerCardSheet, el.profileSheet, el.shareProfileSheet, el.newTeamSheet, el.swapSheet, el.roomSheet, el.jerseySheet, el.goalSheet, el.confirmSheet].forEach(sheet => {
         sheet.addEventListener('click', (e) => {
             if (e.target === sheet) hideSheet(sheet);
         });
