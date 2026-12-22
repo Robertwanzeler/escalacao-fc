@@ -1,0 +1,21 @@
+rules_version = '2';
+
+// Regras recomendadas para o Cloud Firestore (Console do Firebase -> Firestore Database -> Rules)
+// Permite leitura e escrita por sala em `escalacoes/{roomId}` apenas para usuários autenticados
+// (incluindo login anônimo usado pelo app) e valida a estrutura básica do documento.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /escalacoes/{roomId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && roomId.matches('^[a-z0-9_-]{1,32}$')
+        && request.resource.data.keys().hasAll(['teamName', 'modality', 'formation', 'starters', 'reserves', 'updatedAt'])
+        && request.resource.data.teamName is string
+        && request.resource.data.teamName.size() <= 32
+        && request.resource.data.starters is list
+        && request.resource.data.starters.size() == 11
+        && request.resource.data.reserves is list
+        && request.resource.data.reserves.size() <= 60;
+    }
+  }
+}

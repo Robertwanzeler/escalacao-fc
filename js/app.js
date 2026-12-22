@@ -1,0 +1,1232 @@
+import { DEFAULT_ROOM_ID, JERSEY_THEMES, MODALITIES } from './config.js';
+import { drawBalancedTeams, formatDrawForWhatsApp } from './draw.js';
+import { exportLineupPng } from './export.js';
+import { createCloudSync } from './firebase.js';
+import {
+    buildRoomShareUrl,
+    calcPlayerAvg,
+    calcTeamAvg,
+    createDefaultSkills,
+    escapeHtml,
+    getActiveModality,
+    getActiveSlots,
+    getDefaultState,
+    getPlayerSkills,
+    getRoomIdFromUrl,
+    getSkillDefs,
+    loadLocalState,
+    normalizeSkills,
+    sanitizeRoomId,
+    sanitizeState,
+    saveLocalState,
+    setRoomInUrl
+} from './state.js';
+
+(function () {
+    'use strict';
+
+    let currentRoomId = getRoomIdFromUrl();
+    let state = loadLocalState(currentRoomId);
+    let editingContext = null;
+    let confirmCallback = null;
+    let toastTimer = null;
+    let drawSelection = new Set();
+    let lastDrawResult = null;
+    let dragState = null;
+
+    const el = {
+        teamNameInput: document.getElementById('teamNameInput'),
+        statusDot: document.getElementById('statusDot'),
+        statusText: document.getElementById('statusText'),
+        btnRoomChip: document.getElementById('btnRoomChip'),
+        roomChipLabel: document.getElementById('roomChipLabel'),
+        countText: document.getElementById('countText'),
+        overallRating: document.getElementById('overallRating'),
+        btnJerseyPicker: document.getElementById('btnJerseyPicker'),
+        btnExportPng: document.getElementById('btnExportPng'),
+        btnShareRoom: document.getElementById('btnShareRoom'),
+        modalityBar: document.getElementById('modalityBar'),
+        formationBar: document.getElementById('formationBar'),
+
+        pitchContainer: document.getElementById('pitchContainer'),
+        pitchPlayers: document.getElementById('pitchPlayers'),
+
+        reservesTitle: document.getElementById('reservesTitle'),
+        reservesList: document.getElementById('reservesList'),
+        btnAddReserve: document.getElementById('btnAddReserve'),
+
+        drawCountTitle: document.getElementById('drawCountTitle'),
+        btnSelectAllDraw: document.getElementById('btnSelectAllDraw'),
+        btnClearAllDraw: document.getElementById('btnClearAllDraw'),
+        drawChecklist: document.getElementById('drawChecklist'),
+        btnRunDraw: document.getElementById('btnRunDraw'),
+        drawResultBox: document.getElementById('drawResultBox'),
+        drawTeamsGrid: document.getElementById('drawTeamsGrid'),
+        btnCopyDraw: document.getElementById('btnCopyDraw'),
+
+        squadStartersTitle: document.getElementById('squadStartersTitle'),
+        squadStartersList: document.getElementById('squadStartersList'),
+        squadReservesList: document.getElementById('squadReservesList'),
+        btnExportJson: document.getElementById('btnExportJson'),
+        btnImportJson: document.getElementById('btnImportJson'),
+        inputImportJson: document.getElementById('inputImportJson'),
+        btnResetDefault: document.getElementById('btnResetDefault'),
+        btnClearAll: document.getElementById('btnClearAll'),
+
+        // Player Sheet
+        playerSheet: document.getElementById('playerSheet'),
+        sheetTitle: document.getElementById('sheetTitle'),
+        sheetSubtitle: document.getElementById('sheetSubtitle'),
+        inputPlayerName: document.getElementById('inputPlayerName'),
+        inputPlayerNumber: document.getElementById('inputPlayerNumber'),
+        captainToggleRow: document.getElementById('captainToggleRow'),
+        inputIsCaptain: document.getElementById('inputIsCaptain'),
+        reserveRoleGroup: document.getElementById('reserveRoleGroup'),
+        roleSelector: document.getElementById('roleSelector'),
+        skillsBoxTitle: document.getElementById('skillsBoxTitle'),
+        sheetAvgBadge: document.getElementById('sheetAvgBadge'),
+        skillsEditorList: document.getElementById('skillsEditorList'),
+        btnSwapFromStarter: document.getElementById('btnSwapFromStarter'),
+        btnRemovePlayer: document.getElementById('btnRemovePlayer'),
+        btnSavePlayer: document.getElementById('btnSavePlayer'),
+
+        // Swap Sheet
+        swapSheet: document.getElementById('swapSheet'),
+        swapTitle: document.getElementById('swapTitle'),
+        swapSubtitle: document.getElementById('swapSubtitle'),
+        swapList: document.getElementById('swapList'),
+
+        // Room Sheet
+        roomSheet: document.getElementById('roomSheet'),
+        roomCurrentName: document.getElementById('roomCurrentName'),
+        btnCopyRoomLink: document.getElementById('btnCopyRoomLink'),
+        inputRoomCode: document.getElementById('inputRoomCode'),
+        btnJoinRoom: document.getElementById('btnJoinRoom'),
+        btnRandomRoom: document.getElementById('btnRandomRoom'),
+
+        // Jersey Sheet
+        jerseySheet: document.getElementById('jerseySheet'),
+        jerseyOptionsGrid: document.getElementById('jerseyOptionsGrid'),
+
+        // Confirm Sheet
+        confirmSheet: document.getElementById('confirmSheet'),
+        confirmTitle: document.getElementById('confirmTitle'),
+        confirmDesc: document.getElementById('confirmDesc'),
+        btnConfirmAction: document.getElementById('btnConfirmAction'),
+
+        toast: document.getElementById('toast')
+    };
+
+    const cloudSync = createCloudSync({
+        getLocalState: () => state,
+        onRemoteState: (remoteData) => {
+            state = sanitizeState(remoteData);
+            saveLocalState(currentRoomId, state);
+            syncDrawSelectionWithSquad();
+            renderAll();
+        },
+        onStatus: setStatus
+    });
+
+    // =========================================================================
+    // UTILITÁRIOS DE UI
+    // =========================================================================
+    function starIconSvg(size = 12) {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
+    }
+
+    function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+            el.toast.classList.remove('show');
+        }, 2300);
+    }
+
+    function setStatus(mode, text) {
+        el.statusDot.className = 'status-dot' + (mode ? ' ' + mode : '');
+        el.statusText.textContent = text;
+    }
+
+    function applyJerseyTheme() {
+        const theme = JERSEY_THEMES[state.jerseyTheme] || JERSEY_THEMES.emerald;
+        const root = document.documentElement.style;
+        root.setProperty('--jersey-start', theme.start);
+        root.setProperty('--jersey-end', theme.end);
+        root.setProperty('--jersey-border', theme.border);
+        root.setProperty('--jersey-text', theme.text);
+    }
+
+    function persistState({ cloud = 'now' } = {}) {
+        state.updatedAt = Date.now();
+        saveLocalState(currentRoomId, state);
+        if (cloud === 'now') {
+            cloudSync.pushNow(state);
+        } else if (cloud === 'debounce') {
+            cloudSync.schedulePush(state, 500);
+        }
+    }
+
+    // =========================================================================
+    // RENDERIZAÇÃO
+    // =========================================================================
+    function renderHeader() {
+        if (document.activeElement !== el.teamNameInput) {
+            el.teamNameInput.value = state.teamName;
+        }
+
+        const mod = getActiveModality(state);
+        let startersCount = 0;
+        for (let i = 0; i < mod.count; i++) {
+            if (state.starters[i] && state.starters[i].name) startersCount++;
+        }
+
+        el.roomChipLabel.textContent = currentRoomId === DEFAULT_ROOM_ID ? 'Principal' : currentRoomId;
+        el.countText.textContent = `${startersCount}/${mod.count} • ${state.reserves.length} res`;
+        el.overallRating.textContent = calcTeamAvg(state).toFixed(1);
+
+        el.modalityBar.querySelectorAll('.modality-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.modality === mod.id);
+        });
+
+        const formations = Object.keys(mod.formations);
+        el.formationBar.innerHTML = formations.map(form => `
+            <button type="button" class="formation-btn ${form === state.formation ? 'active' : ''}" data-formation="${form}">
+                ${form}
+            </button>
+        `).join('');
+    }
+
+    function renderPitch() {
+        const slots = getActiveSlots(state);
+        let html = '';
+
+        slots.forEach((slot, idx) => {
+            const player = state.starters[idx];
+            const isGk = idx === 0;
+            const hasPlayer = Boolean(player && player.name);
+            const avg = hasPlayer ? calcPlayerAvg(player, isGk).toFixed(1) : '';
+            const discClass = hasPlayer
+                ? (isGk ? 'player-disc is-gk' : 'player-disc')
+                : 'player-disc is-empty';
+
+            html += `
+                <button
+                    type="button"
+                    class="player-node"
+                    style="left:${slot.x}%;top:${slot.y}%;"
+                    data-starter-index="${idx}"
+                    aria-label="${hasPlayer ? escapeHtml(player.name) : 'Adicionar ' + slot.label}"
+                >
+                    <div class="${discClass}">
+                        ${hasPlayer && player.isCaptain ? '<span class="captain-badge" title="Capitão">C</span>' : ''}
+                        <span>${hasPlayer ? escapeHtml(player.number || (idx + 1)) : '+'}</span>
+                        ${hasPlayer ? `<span class="player-star-pill">${starIconSvg(9)}${avg}</span>` : ''}
+                    </div>
+                    <div class="player-tag">
+                        <span class="player-tag-name">${hasPlayer ? escapeHtml(player.name) : 'Vazio'}</span>
+                        <span class="player-tag-role">${slot.role}</span>
+                    </div>
+                </button>
+            `;
+        });
+
+        el.pitchPlayers.innerHTML = html;
+    }
+
+    function renderReserves() {
+        el.reservesTitle.textContent = `Banco de Reservas (${state.reserves.length})`;
+
+        if (state.reserves.length === 0) {
+            el.reservesList.innerHTML = `
+                <div class="empty-box">
+                    Nenhum jogador no banco de reservas.<br>
+                    Toque em <strong>+ Adicionar Reserva</strong> acima para cadastrar.
+                </div>
+            `;
+            return;
+        }
+
+        el.reservesList.innerHTML = state.reserves.map((res, idx) => {
+            const isGk = res.prefRole === 'GOL';
+            const avg = calcPlayerAvg(res, isGk).toFixed(1);
+            return `
+                <div class="player-card">
+                    <div class="card-top">
+                        <div class="card-avatar ${isGk ? 'is-gk' : ''}">${escapeHtml(res.number || '--')}</div>
+                        <div class="card-info">
+                            <div class="card-name">${escapeHtml(res.name)}</div>
+                            <div class="card-sub">
+                                <span class="role-chip ${isGk ? 'is-gk' : ''}">${res.prefRole}</span>
+                                <span>${isGk ? 'Métricas de Goleiro' : 'Jogador de Linha'}</span>
+                            </div>
+                        </div>
+                        <div class="card-avg">${starIconSvg(13)} ${avg}</div>
+                    </div>
+                    <div class="card-actions">
+                        <button type="button" class="btn-card accent" data-escalar-reserve="${idx}">Escalar no Campo</button>
+                        <button type="button" class="btn-card" data-edit-reserve="${idx}">Editar</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function buildSkillsGridHtml(player, isGk) {
+        const defs = getSkillDefs(isGk);
+        const skills = getPlayerSkills(player, isGk);
+        return `
+            <div class="skills-grid">
+                ${defs.map(s => {
+                    const val = skills[s.key];
+                    const pct = (val / 5) * 100;
+                    return `
+                        <div class="skill-mini">
+                            <div class="skill-mini-head">
+                                <span>${s.label}</span>
+                                <span class="skill-mini-val">${val}★</span>
+                            </div>
+                            <div class="skill-bar-bg">
+                                <div class="skill-bar-fill ${isGk ? 'is-gk' : ''}" style="width:${pct}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('')}
+            </div>
+        `;
+    }
+
+    function renderSquad() {
+        const slots = getActiveSlots(state);
+        const mod = getActiveModality(state);
+        el.squadStartersTitle.textContent = `${mod.count} Titulares (${mod.label})`;
+
+        el.squadStartersList.innerHTML = slots.map((slot, idx) => {
+            const p = state.starters[idx];
+            const isGk = idx === 0;
+            if (!p || !p.name) {
+                return `
+                    <div class="player-card" style="opacity:0.75;">
+                        <div class="card-top">
+                            <div class="card-avatar ${isGk ? 'is-gk' : ''}">+</div>
+                            <div class="card-info">
+                                <div class="card-name">Posição vazia</div>
+                                <div class="card-sub">
+                                    <span class="role-chip ${isGk ? 'is-gk' : ''}">${slot.role}</span>
+                                    <span>${slot.label}</span>
+                                </div>
+                            </div>
+                            <button type="button" class="btn-card accent" style="flex:0 0 auto;padding:7px 12px;" data-starter-index="${idx}">Escalar</button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const avg = calcPlayerAvg(p, isGk).toFixed(1);
+            return `
+                <div class="player-card" data-starter-index="${idx}" style="cursor:pointer;">
+                    <div class="card-top">
+                        <div class="card-avatar ${isGk ? 'is-gk' : ''}">${escapeHtml(p.number || (idx + 1))}</div>
+                        <div class="card-info">
+                            <div class="card-name">${escapeHtml(p.name)}</div>
+                            <div class="card-sub">
+                                <span class="role-chip ${isGk ? 'is-gk' : ''}">${slot.role}</span>
+                                ${p.isCaptain ? '<span class="captain-chip">CAP</span>' : ''}
+                                <span>${slot.label}</span>
+                            </div>
+                        </div>
+                        <div class="card-avg">${starIconSvg(13)} ${avg}</div>
+                    </div>
+                    ${buildSkillsGridHtml(p, isGk)}
+                </div>
+            `;
+        }).join('');
+
+        if (state.reserves.length === 0) {
+            el.squadReservesList.innerHTML = `<div class="empty-box">Nenhum reserva cadastrado.</div>`;
+        } else {
+            el.squadReservesList.innerHTML = state.reserves.map((res, idx) => {
+                const isGk = res.prefRole === 'GOL';
+                const avg = calcPlayerAvg(res, isGk).toFixed(1);
+                return `
+                    <div class="player-card" data-edit-reserve="${idx}" style="cursor:pointer;">
+                        <div class="card-top">
+                            <div class="card-avatar ${isGk ? 'is-gk' : ''}">${escapeHtml(res.number || '--')}</div>
+                            <div class="card-info">
+                                <div class="card-name">${escapeHtml(res.name)}</div>
+                                <div class="card-sub">
+                                    <span class="role-chip ${isGk ? 'is-gk' : ''}">${res.prefRole}</span>
+                                    <span>Banco de Reservas</span>
+                                </div>
+                            </div>
+                            <div class="card-avg">${starIconSvg(13)} ${avg}</div>
+                        </div>
+                        ${buildSkillsGridHtml(res, isGk)}
+                    </div>
+                `;
+            }).join('');
+        }
+    }
+
+    // =========================================================================
+    // ABA SORTEIO (PRESENÇA + BALANCEAMENTO)
+    // =========================================================================
+    function getAllSquadPool() {
+        const mod = getActiveModality(state);
+        const pool = [];
+        for (let i = 0; i < mod.count; i++) {
+            const p = state.starters[i];
+            if (p && p.name) {
+                const isGk = i === 0;
+                pool.push({
+                    uid: `s-${i}`,
+                    name: p.name,
+                    number: p.number || (i + 1),
+                    isGk,
+                    avg: calcPlayerAvg(p, isGk)
+                });
+            }
+        }
+        state.reserves.forEach((r, idx) => {
+            if (r && r.name) {
+                const isGk = r.prefRole === 'GOL';
+                pool.push({
+                    uid: `r-${r.id || idx}`,
+                    name: r.name,
+                    number: r.number || 12,
+                    isGk,
+                    avg: calcPlayerAvg(r, isGk)
+                });
+            }
+        });
+        return pool;
+    }
+
+    function syncDrawSelectionWithSquad() {
+        const pool = getAllSquadPool();
+        if (drawSelection.size === 0) {
+            pool.forEach(p => drawSelection.add(p.uid));
+            return;
+        }
+        const validIds = new Set(pool.map(p => p.uid));
+        for (const id of [...drawSelection]) {
+            if (!validIds.has(id)) drawSelection.delete(id);
+        }
+    }
+
+    function renderDraw() {
+        const pool = getAllSquadPool();
+        const selectedCount = pool.filter(p => drawSelection.has(p.uid)).length;
+        el.drawCountTitle.textContent = `Presentes (${selectedCount}/${pool.length})`;
+
+        if (pool.length === 0) {
+            el.drawChecklist.innerHTML = `<div class="empty-box" style="grid-column:1/-1;">Cadastre jogadores no campo ou reservas para sortear.</div>`;
+            return;
+        }
+
+        el.drawChecklist.innerHTML = pool.map(p => {
+            const checked = drawSelection.has(p.uid);
+            return `
+                <label class="draw-check-item ${checked ? 'checked' : ''}">
+                    <span class="draw-check-left">
+                        <input type="checkbox" data-draw-uid="${escapeHtml(p.uid)}" ${checked ? 'checked' : ''}>
+                        <span class="draw-check-name">${escapeHtml(p.name)}</span>
+                    </span>
+                    <span style="font-size:11px;font-weight:800;color:${p.isGk ? '#fbbf24' : '#94a3b8'};">
+                        ${p.isGk ? 'GOL ' : ''}${p.avg.toFixed(1)}★
+                    </span>
+                </label>
+            `;
+        }).join('');
+    }
+
+    function renderDrawResult() {
+        if (!lastDrawResult) {
+            el.drawResultBox.style.display = 'none';
+            return;
+        }
+        el.drawResultBox.style.display = 'flex';
+        const renderTeamCard = (title, color, players, avg) => `
+            <div class="draw-team-card">
+                <div class="draw-team-header">
+                    <span style="color:${color};">${title}</span>
+                    <span style="color:#fbbf24;">★ ${avg.toFixed(1)}</span>
+                </div>
+                ${players.map(p => `
+                    <div class="draw-team-row">
+                        <span>${escapeHtml(p.name)}${p.isGk ? ' (G)' : ''}</span>
+                        <span style="color:#94a3b8;font-weight:700;">${p.avg.toFixed(1)}</span>
+                    </div>
+                `).join('')}
+            </div>
+        `;
+        el.drawTeamsGrid.innerHTML =
+            renderTeamCard('Time A', '#34d399', lastDrawResult.teamA, lastDrawResult.avgA) +
+            renderTeamCard('Time B', '#60a5fa', lastDrawResult.teamB, lastDrawResult.avgB);
+    }
+
+    function renderAll() {
+        applyJerseyTheme();
+        renderHeader();
+        renderPitch();
+        renderReserves();
+        renderDraw();
+        renderSquad();
+    }
+
+    // =========================================================================
+    // CONTROLE DOS BOTTOM SHEETS
+    // =========================================================================
+    function showSheet(sheetEl) {
+        sheetEl.classList.add('open');
+    }
+
+    function hideSheet(sheetEl) {
+        sheetEl.classList.remove('open');
+    }
+
+    function closeAllSheets() {
+        document.querySelectorAll('.sheet-backdrop.open').forEach(hideSheet);
+    }
+
+    function renderSkillsEditor() {
+        if (!editingContext) return;
+        const isGk = editingContext.isGk;
+        const defs = getSkillDefs(isGk);
+        const currentSkills = normalizeSkills(
+            isGk ? editingContext.draftSkillsGk : editingContext.draftSkillsOutfield,
+            isGk
+        );
+
+        el.skillsBoxTitle.textContent = isGk
+            ? 'Habilidades de Goleiro (1 a 5 ★)'
+            : 'Habilidades de Linha (1 a 5 ★)';
+
+        let sum = 0;
+        el.skillsEditorList.innerHTML = defs.map(def => {
+            const val = currentSkills[def.key];
+            sum += val;
+            let starsHtml = '';
+            for (let i = 1; i <= 5; i++) {
+                starsHtml += `
+                    <button
+                        type="button"
+                        class="star-btn ${i <= val ? 'filled' : ''}"
+                        data-skill-key="${def.key}"
+                        data-star-val="${i}"
+                        aria-label="${def.label}: ${i} estrela${i > 1 ? 's' : ''}"
+                    >${starIconSvg(18)}</button>
+                `;
+            }
+            return `
+                <div class="star-row">
+                    <span class="star-row-label">${def.label}</span>
+                    <div class="stars-group">${starsHtml}</div>
+                </div>
+            `;
+        }).join('');
+
+        el.sheetAvgBadge.textContent = `★ ${(sum / defs.length).toFixed(1)}`;
+    }
+
+    function updateRoleButtons() {
+        if (!editingContext) return;
+        el.roleSelector.querySelectorAll('.role-opt').forEach(btn => {
+            const role = btn.dataset.role;
+            const active = role === editingContext.draftRole;
+            btn.classList.toggle('active', active);
+            btn.classList.toggle('is-gk', active && role === 'GOL');
+        });
+    }
+
+    function openStarterEditor(index) {
+        const slot = getActiveSlots(state)[index];
+        const player = state.starters[index];
+        const isGk = index === 0;
+
+        editingContext = {
+            type: 'starter',
+            index,
+            isGk,
+            draftRole: slot.role,
+            draftSkillsOutfield: player ? getPlayerSkills(player, false) : createDefaultSkills(false, 3),
+            draftSkillsGk: player ? getPlayerSkills(player, true) : createDefaultSkills(true, 3)
+        };
+
+        el.sheetTitle.textContent = player ? 'Editar Titular' : 'Escalar Jogador';
+        el.sheetSubtitle.textContent = `${slot.role} — ${slot.label}`;
+        el.inputPlayerName.value = player ? player.name : '';
+        el.inputPlayerNumber.value = player ? (player.number || (index + 1)) : (index + 1);
+        el.captainToggleRow.style.display = 'flex';
+        el.inputIsCaptain.checked = Boolean(player && player.isCaptain);
+        el.reserveRoleGroup.style.display = 'none';
+        el.btnRemovePlayer.style.display = player ? 'block' : 'none';
+        el.btnRemovePlayer.textContent = 'Tirar do Campo';
+        el.btnSwapFromStarter.style.display = state.reserves.length > 0 ? 'block' : 'none';
+
+        renderSkillsEditor();
+        showSheet(el.playerSheet);
+    }
+
+    function openReserveEditor(index) {
+        const isNew = index === null || index === undefined;
+        const res = isNew ? null : state.reserves[index];
+        const prefRole = res ? res.prefRole : 'MEI';
+        const isGk = prefRole === 'GOL';
+
+        editingContext = {
+            type: isNew ? 'new-reserve' : 'reserve',
+            index: isNew ? -1 : index,
+            isGk,
+            draftRole: prefRole,
+            draftSkillsOutfield: res ? getPlayerSkills(res, false) : createDefaultSkills(false, 3),
+            draftSkillsGk: res ? getPlayerSkills(res, true) : createDefaultSkills(true, 3)
+        };
+
+        el.sheetTitle.textContent = isNew ? 'Novo Reserva' : 'Editar Reserva';
+        el.sheetSubtitle.textContent = 'Banco de Reservas';
+        el.inputPlayerName.value = res ? res.name : '';
+        el.inputPlayerNumber.value = res ? (res.number || 12) : (12 + state.reserves.length);
+        el.captainToggleRow.style.display = 'none';
+        el.inputIsCaptain.checked = false;
+        el.reserveRoleGroup.style.display = 'flex';
+        el.btnRemovePlayer.style.display = isNew ? 'none' : 'block';
+        el.btnRemovePlayer.textContent = 'Excluir Reserva';
+        el.btnSwapFromStarter.style.display = 'none';
+
+        updateRoleButtons();
+        renderSkillsEditor();
+        showSheet(el.playerSheet);
+    }
+
+    function saveEditingPlayer() {
+        if (!editingContext) return;
+        const name = el.inputPlayerName.value.trim();
+        if (!name) {
+            el.inputPlayerName.focus();
+            showToast('Digite o nome do jogador');
+            return;
+        }
+
+        const numRaw = parseInt(el.inputPlayerNumber.value, 10);
+        const number = (numRaw >= 1 && numRaw <= 99) ? numRaw : 10;
+
+        if (editingContext.type === 'starter') {
+            const isGk = editingContext.index === 0;
+            const isCaptain = Boolean(el.inputIsCaptain.checked);
+            if (isCaptain) {
+                state.starters.forEach((p, idx) => {
+                    if (p && idx !== editingContext.index) p.isCaptain = false;
+                });
+            }
+            state.starters[editingContext.index] = {
+                name,
+                number,
+                isGk,
+                isCaptain,
+                skillsOutfield: normalizeSkills(editingContext.draftSkillsOutfield, false),
+                skillsGk: normalizeSkills(editingContext.draftSkillsGk, true)
+            };
+            showToast(`${name} salvo no campo!`);
+        } else {
+            const prefRole = editingContext.draftRole || 'MEI';
+            const isGk = prefRole === 'GOL';
+            const existing = editingContext.type === 'reserve' ? state.reserves[editingContext.index] : null;
+            const record = {
+                id: existing ? existing.id : ('res-' + Date.now()),
+                name,
+                number,
+                prefRole,
+                isGk,
+                isCaptain: false,
+                skillsOutfield: normalizeSkills(editingContext.draftSkillsOutfield, false),
+                skillsGk: normalizeSkills(editingContext.draftSkillsGk, true)
+            };
+
+            if (editingContext.type === 'new-reserve') {
+                state.reserves.push(record);
+                showToast(`${name} adicionado aos reservas!`);
+            } else {
+                state.reserves[editingContext.index] = record;
+                showToast(`${name} atualizado!`);
+            }
+        }
+
+        syncDrawSelectionWithSquad();
+        persistState({ cloud: 'now' });
+        renderAll();
+        hideSheet(el.playerSheet);
+    }
+
+    function removeEditingPlayer() {
+        if (!editingContext) return;
+        if (editingContext.type === 'starter') {
+            state.starters[editingContext.index] = null;
+            showToast('Jogador removido do campo');
+        } else if (editingContext.type === 'reserve') {
+            state.reserves.splice(editingContext.index, 1);
+            showToast('Reserva removido');
+        }
+        syncDrawSelectionWithSquad();
+        persistState({ cloud: 'now' });
+        renderAll();
+        hideSheet(el.playerSheet);
+    }
+
+    // =========================================================================
+    // SUBSTITUIÇÕES & TROCA DE POSIÇÃO NO CAMPO
+    // =========================================================================
+    function swapStarters(idxA, idxB) {
+        if (idxA === idxB) return;
+        const playerA = state.starters[idxA];
+        const playerB = state.starters[idxB];
+
+        state.starters[idxA] = playerB
+            ? { ...playerB, isGk: idxA === 0 }
+            : null;
+        state.starters[idxB] = playerA
+            ? { ...playerA, isGk: idxB === 0 }
+            : null;
+
+        persistState({ cloud: 'now' });
+        renderAll();
+        showToast('Posições trocadas!');
+    }
+
+    function openSwapForStarter(starterIndex) {
+        const slot = getActiveSlots(state)[starterIndex];
+        const current = state.starters[starterIndex];
+        el.swapTitle.textContent = `Substituir ${slot.role}`;
+        el.swapSubtitle.textContent = current
+            ? `Quem entra no lugar de ${current.name}?`
+            : `Escolha um reserva para entrar como ${slot.label}`;
+
+        el.swapList.innerHTML = state.reserves.map((res, resIdx) => {
+            const isGk = res.prefRole === 'GOL';
+            const avg = calcPlayerAvg(res, isGk).toFixed(1);
+            return `
+                <button type="button" class="swap-option" data-do-swap-starter="${starterIndex}" data-do-swap-reserve="${resIdx}">
+                    <div>
+                        <div class="card-name">${escapeHtml(res.name)} <span style="color:#94a3b8;font-size:12px;">#${escapeHtml(res.number || '')}</span></div>
+                        <div class="card-sub"><span class="role-chip ${isGk ? 'is-gk' : ''}">${res.prefRole}</span></div>
+                    </div>
+                    <div class="card-avg">${starIconSvg(12)} ${avg}</div>
+                </button>
+            `;
+        }).join('');
+
+        hideSheet(el.playerSheet);
+        showSheet(el.swapSheet);
+    }
+
+    function openSwapForReserve(reserveIndex) {
+        const res = state.reserves[reserveIndex];
+        if (!res) return;
+        const slots = getActiveSlots(state);
+
+        el.swapTitle.textContent = `Escalar ${res.name}`;
+        el.swapSubtitle.textContent = 'Toque na posição do campo onde ele vai entrar';
+
+        el.swapList.innerHTML = slots.map((slot, sIdx) => {
+            const starter = state.starters[sIdx];
+            const isGk = sIdx === 0;
+            return `
+                <button type="button" class="swap-option" data-do-swap-starter="${sIdx}" data-do-swap-reserve="${reserveIndex}">
+                    <div>
+                        <div class="card-name">
+                            <span class="role-chip ${isGk ? 'is-gk' : ''}" style="margin-right:6px;">${slot.role}</span>
+                            ${starter ? escapeHtml(starter.name) : 'Posição Vazia'}
+                        </div>
+                        <div class="card-sub">${slot.label}</div>
+                    </div>
+                    <span style="font-size:11px;font-weight:700;color:#34d399;">Entrar</span>
+                </button>
+            `;
+        }).join('');
+
+        showSheet(el.swapSheet);
+    }
+
+    function performSwap(starterIndex, reserveIndex) {
+        const res = state.reserves[reserveIndex];
+        if (!res) return;
+        const outgoingStarter = state.starters[starterIndex];
+        const targetIsGk = starterIndex === 0;
+        const slots = getActiveSlots(state);
+
+        state.starters[starterIndex] = {
+            name: res.name,
+            number: res.number,
+            isGk: targetIsGk,
+            isCaptain: outgoingStarter ? Boolean(outgoingStarter.isCaptain) : false,
+            skillsOutfield: getPlayerSkills(res, false),
+            skillsGk: getPlayerSkills(res, true)
+        };
+
+        if (outgoingStarter && outgoingStarter.name) {
+            const slotRole = slots[starterIndex]?.role || 'MEI';
+            const outRole = starterIndex === 0
+                ? 'GOL'
+                : (['ZAG', 'LE', 'LD', 'ALA', 'FIX'].includes(slotRole)
+                    ? 'DEF'
+                    : (['ATA', 'PE', 'PD', 'PIV'].includes(slotRole) ? 'ATA' : 'MEI'));
+            state.reserves[reserveIndex] = {
+                id: 'res-' + Date.now(),
+                name: outgoingStarter.name,
+                number: outgoingStarter.number,
+                prefRole: outRole,
+                isGk: outRole === 'GOL',
+                isCaptain: false,
+                skillsOutfield: getPlayerSkills(outgoingStarter, false),
+                skillsGk: getPlayerSkills(outgoingStarter, true)
+            };
+            showToast(`${res.name} entrou no lugar de ${outgoingStarter.name}`);
+        } else {
+            state.reserves.splice(reserveIndex, 1);
+            showToast(`${res.name} escalado como titular!`);
+        }
+
+        syncDrawSelectionWithSquad();
+        persistState({ cloud: 'now' });
+        renderAll();
+        hideSheet(el.swapSheet);
+    }
+
+    // =========================================================================
+    // SALAS & UNIFORME
+    // =========================================================================
+    function openRoomSheet() {
+        el.roomCurrentName.textContent = currentRoomId;
+        el.inputRoomCode.value = '';
+        showSheet(el.roomSheet);
+    }
+
+    function switchToRoom(rawCode) {
+        const nextRoom = sanitizeRoomId(rawCode);
+        if (nextRoom === currentRoomId) {
+            hideSheet(el.roomSheet);
+            return;
+        }
+        currentRoomId = nextRoom;
+        setRoomInUrl(currentRoomId);
+        state = loadLocalState(currentRoomId);
+        drawSelection.clear();
+        syncDrawSelectionWithSquad();
+        lastDrawResult = null;
+        renderDrawResult();
+        renderAll();
+        cloudSync.switchRoom(currentRoomId);
+        hideSheet(el.roomSheet);
+        showToast(`Sala alterada: ${currentRoomId}`);
+    }
+
+    async function copyTextToClipboard(text, successMsg) {
+        try {
+            await navigator.clipboard.writeText(text);
+            showToast(successMsg);
+        } catch {
+            showToast('Não foi possível copiar automaticamente');
+        }
+    }
+
+    function openJerseySheet() {
+        el.jerseyOptionsGrid.innerHTML = Object.values(JERSEY_THEMES).map(theme => `
+            <button type="button" class="jersey-option ${theme.id === state.jerseyTheme ? 'active' : ''}" data-jersey-id="${theme.id}">
+                <span class="jersey-swatch" style="background:linear-gradient(145deg,${theme.start},${theme.end});border:2px solid ${theme.border};"></span>
+                <span>${theme.label}</span>
+            </button>
+        `).join('');
+        showSheet(el.jerseySheet);
+    }
+
+    function openConfirm(title, desc, onConfirm) {
+        el.confirmTitle.textContent = title;
+        el.confirmDesc.textContent = desc;
+        confirmCallback = onConfirm;
+        showSheet(el.confirmSheet);
+    }
+
+    // =========================================================================
+    // DRAG & DROP NO CAMPO (POINTER EVENTS)
+    // =========================================================================
+    function findDropTargetNode(clientX, clientY, sourceIndex) {
+        const elements = document.elementsFromPoint(clientX, clientY);
+        for (const elem of elements) {
+            const node = elem.closest && elem.closest('.player-node');
+            if (node && Number(node.dataset.starterIndex) !== sourceIndex) {
+                return node;
+            }
+        }
+        return null;
+    }
+
+    el.pitchPlayers.addEventListener('pointerdown', (e) => {
+        const node = e.target.closest('.player-node');
+        if (!node || e.button !== 0) return;
+
+        const index = Number(node.dataset.starterIndex);
+        const slots = getActiveSlots(state);
+        const slot = slots[index];
+        if (!slot) return;
+
+        dragState = {
+            index,
+            node,
+            startX: e.clientX,
+            startY: e.clientY,
+            moved: false,
+            targetNode: null
+        };
+        node.setPointerCapture(e.pointerId);
+    });
+
+    el.pitchPlayers.addEventListener('pointermove', (e) => {
+        if (!dragState) return;
+        const dx = e.clientX - dragState.startX;
+        const dy = e.clientY - dragState.startY;
+        const dist = Math.hypot(dx, dy);
+
+        if (!dragState.moved && dist >= 10) {
+            dragState.moved = true;
+            dragState.node.classList.add('is-dragging');
+        }
+
+        if (dragState.moved) {
+            const rect = el.pitchContainer.getBoundingClientRect();
+            const pctX = Math.max(6, Math.min(94, ((e.clientX - rect.left) / rect.width) * 100));
+            const pctY = Math.max(8, Math.min(92, ((e.clientY - rect.top) / rect.height) * 100));
+            dragState.node.style.left = `${pctX}%`;
+            dragState.node.style.top = `${pctY}%`;
+
+            const target = findDropTargetNode(e.clientX, e.clientY, dragState.index);
+            if (dragState.targetNode && dragState.targetNode !== target) {
+                dragState.targetNode.classList.remove('drag-target');
+            }
+            if (target) {
+                target.classList.add('drag-target');
+            }
+            dragState.targetNode = target;
+        }
+    });
+
+    function finishDrag(e, cancelled = false) {
+        if (!dragState) return;
+        const currentDrag = dragState;
+        dragState = null;
+
+        currentDrag.node.classList.remove('is-dragging');
+        if (currentDrag.targetNode) {
+            currentDrag.targetNode.classList.remove('drag-target');
+        }
+
+        if (!currentDrag.moved && !cancelled) {
+            openStarterEditor(currentDrag.index);
+            return;
+        }
+
+        if (!cancelled && currentDrag.moved) {
+            const target = findDropTargetNode(e.clientX, e.clientY, currentDrag.index);
+            if (target) {
+                swapStarters(currentDrag.index, Number(target.dataset.starterIndex));
+                return;
+            }
+        }
+        renderPitch();
+    }
+
+    el.pitchPlayers.addEventListener('pointerup', (e) => finishDrag(e, false));
+    el.pitchPlayers.addEventListener('pointercancel', (e) => finishDrag(e, true));
+
+    // =========================================================================
+    // EVENTOS GERAIS
+    // =========================================================================
+    el.teamNameInput.addEventListener('input', () => {
+        state.teamName = el.teamNameInput.value || 'Meu Time FC';
+        persistState({ cloud: 'debounce' });
+    });
+
+    el.modalityBar.addEventListener('click', (e) => {
+        const btn = e.target.closest('.modality-btn');
+        if (!btn) return;
+        const nextMod = btn.dataset.modality;
+        if (!MODALITIES[nextMod] || state.modality === nextMod) return;
+        state.modality = nextMod;
+        state.formation = MODALITIES[nextMod].defaultFormation;
+        syncDrawSelectionWithSquad();
+        persistState({ cloud: 'now' });
+        renderAll();
+        showToast(`${MODALITIES[nextMod].label} (${state.formation})`);
+    });
+
+    el.formationBar.addEventListener('click', (e) => {
+        const btn = e.target.closest('.formation-btn');
+        if (!btn) return;
+        const form = btn.dataset.formation;
+        const mod = getActiveModality(state);
+        if (mod.formations[form] && state.formation !== form) {
+            state.formation = form;
+            persistState({ cloud: 'now' });
+            renderAll();
+            showToast(`Formação alterada para ${form}`);
+        }
+    });
+
+    // Navegação inferior
+    document.querySelectorAll('.nav-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const tab = btn.dataset.tab;
+            document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b === btn));
+            document.querySelectorAll('.tab-view').forEach(v => v.classList.toggle('active', v.id === `view-${tab}`));
+        });
+    });
+
+    el.squadStartersList.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-starter-index]');
+        if (card) openStarterEditor(Number(card.dataset.starterIndex));
+    });
+
+    el.btnAddReserve.addEventListener('click', () => openReserveEditor(null));
+
+    el.reservesList.addEventListener('click', (e) => {
+        const escBtn = e.target.closest('[data-escalar-reserve]');
+        if (escBtn) {
+            openSwapForReserve(Number(escBtn.dataset.escalarReserve));
+            return;
+        }
+        const editBtn = e.target.closest('[data-edit-reserve]');
+        if (editBtn) {
+            openReserveEditor(Number(editBtn.dataset.editReserve));
+        }
+    });
+
+    el.squadReservesList.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-edit-reserve]');
+        if (card) openReserveEditor(Number(card.dataset.editReserve));
+    });
+
+    // Alternar posição do reserva (preservando notas de linha e goleiro!)
+    el.roleSelector.addEventListener('click', (e) => {
+        const btn = e.target.closest('.role-opt');
+        if (!btn || !editingContext) return;
+        const newRole = btn.dataset.role;
+        editingContext.draftRole = newRole;
+        editingContext.isGk = newRole === 'GOL';
+        updateRoleButtons();
+        renderSkillsEditor();
+    });
+
+    el.skillsEditorList.addEventListener('click', (e) => {
+        const btn = e.target.closest('.star-btn');
+        if (!btn || !editingContext) return;
+        const key = btn.dataset.skillKey;
+        const val = Number(btn.dataset.starVal);
+        if (key && val >= 1 && val <= 5) {
+            if (editingContext.isGk) {
+                editingContext.draftSkillsGk[key] = val;
+            } else {
+                editingContext.draftSkillsOutfield[key] = val;
+            }
+            renderSkillsEditor();
+        }
+    });
+
+    el.btnSavePlayer.addEventListener('click', saveEditingPlayer);
+    el.btnRemovePlayer.addEventListener('click', removeEditingPlayer);
+    el.btnSwapFromStarter.addEventListener('click', () => {
+        if (editingContext && editingContext.type === 'starter') {
+            openSwapForStarter(editingContext.index);
+        }
+    });
+
+    el.swapList.addEventListener('click', (e) => {
+        const opt = e.target.closest('[data-do-swap-starter]');
+        if (!opt) return;
+        performSwap(Number(opt.dataset.doSwapStarter), Number(opt.dataset.doSwapReserve));
+    });
+
+    // Salas & Compartilhamento
+    el.btnRoomChip.addEventListener('click', openRoomSheet);
+    el.btnShareRoom.addEventListener('click', openRoomSheet);
+    el.btnCopyRoomLink.addEventListener('click', () => {
+        copyTextToClipboard(buildRoomShareUrl(currentRoomId), 'Link da sala copiado!');
+    });
+    el.btnJoinRoom.addEventListener('click', () => {
+        const val = el.inputRoomCode.value.trim();
+        if (!val) {
+            showToast('Digite um código de sala');
+            return;
+        }
+        switchToRoom(val);
+    });
+    el.btnRandomRoom.addEventListener('click', () => {
+        const code = 'racha-' + Math.random().toString(36).slice(2, 7);
+        switchToRoom(code);
+    });
+
+    // Uniforme
+    el.btnJerseyPicker.addEventListener('click', openJerseySheet);
+    el.jerseyOptionsGrid.addEventListener('click', (e) => {
+        const opt = e.target.closest('[data-jersey-id]');
+        if (!opt) return;
+        const id = opt.dataset.jerseyId;
+        if (JERSEY_THEMES[id]) {
+            state.jerseyTheme = id;
+            persistState({ cloud: 'now' });
+            renderAll();
+            hideSheet(el.jerseySheet);
+            showToast(`Uniforme: ${JERSEY_THEMES[id].label}`);
+        }
+    });
+
+    // Exportar PNG
+    el.btnExportPng.addEventListener('click', async () => {
+        try {
+            showToast('Gerando imagem...');
+            const res = await exportLineupPng(state);
+            if (res?.downloaded) showToast('Imagem PNG baixada!');
+            else if (res?.shared) showToast('Escalação compartilhada!');
+        } catch {
+            showToast('Erro ao gerar imagem');
+        }
+    });
+
+    // Sorteio
+    el.drawChecklist.addEventListener('change', (e) => {
+        const cb = e.target.closest('[data-draw-uid]');
+        if (!cb) return;
+        const uid = cb.dataset.drawUid;
+        if (cb.checked) drawSelection.add(uid);
+        else drawSelection.delete(uid);
+        renderDraw();
+    });
+
+    el.btnSelectAllDraw.addEventListener('click', () => {
+        getAllSquadPool().forEach(p => drawSelection.add(p.uid));
+        renderDraw();
+    });
+
+    el.btnClearAllDraw.addEventListener('click', () => {
+        drawSelection.clear();
+        renderDraw();
+    });
+
+    el.btnRunDraw.addEventListener('click', () => {
+        const pool = getAllSquadPool().filter(p => drawSelection.has(p.uid));
+        if (pool.length < 2) {
+            showToast('Selecione pelo menos 2 jogadores');
+            return;
+        }
+        lastDrawResult = drawBalancedTeams(pool, { shuffle: true });
+        renderDrawResult();
+        showToast('Times sorteados com equilíbrio!');
+    });
+
+    el.btnCopyDraw.addEventListener('click', () => {
+        if (!lastDrawResult) return;
+        copyTextToClipboard(formatDrawForWhatsApp(lastDrawResult, state.teamName), 'Sorteio copiado para o WhatsApp!');
+    });
+
+    // Backup JSON
+    el.btnExportJson.addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `escalacao-${currentRoomId}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Backup JSON exportado!');
+    });
+
+    el.btnImportJson.addEventListener('click', () => el.inputImportJson.click());
+    el.inputImportJson.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+            const text = await file.text();
+            const parsed = JSON.parse(text);
+            state = sanitizeState(parsed);
+            syncDrawSelectionWithSquad();
+            persistState({ cloud: 'now' });
+            renderAll();
+            showToast('Elenco importado com sucesso!');
+        } catch {
+            showToast('Arquivo JSON inválido');
+        } finally {
+            el.inputImportJson.value = '';
+        }
+    });
+
+    // Restaurar / Limpar
+    el.btnResetDefault.addEventListener('click', () => {
+        openConfirm(
+            'Restaurar Elenco Padrão',
+            'Isso vai substituir o time atual pelos 11 titulares e 5 reservas de exemplo.',
+            () => {
+                state = getDefaultState();
+                drawSelection.clear();
+                syncDrawSelectionWithSquad();
+                persistState({ cloud: 'now' });
+                renderAll();
+                showToast('Elenco padrão restaurado');
+            }
+        );
+    });
+
+    el.btnClearAll.addEventListener('click', () => {
+        openConfirm(
+            'Limpar Toda a Escalação',
+            'Todos os titulares e reservas serão removidos.',
+            () => {
+                state.starters = Array(11).fill(null);
+                state.reserves = [];
+                drawSelection.clear();
+                lastDrawResult = null;
+                renderDrawResult();
+                persistState({ cloud: 'now' });
+                renderAll();
+                showToast('Escalação limpa');
+            }
+        );
+    });
+
+    el.btnConfirmAction.addEventListener('click', () => {
+        if (typeof confirmCallback === 'function') confirmCallback();
+        confirmCallback = null;
+        hideSheet(el.confirmSheet);
+    });
+
+    // Fechar sheets (botão X, fundo escuro ou tecla Escape)
+    document.querySelectorAll('[data-close]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const target = document.getElementById(btn.dataset.close);
+            if (target) hideSheet(target);
+        });
+    });
+
+    [el.playerSheet, el.swapSheet, el.roomSheet, el.jerseySheet, el.confirmSheet].forEach(sheet => {
+        sheet.addEventListener('click', (e) => {
+            if (e.target === sheet) hideSheet(sheet);
+        });
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeAllSheets();
+        }
+    });
+
+    // =========================================================================
+    // PWA SERVICE WORKER & INICIALIZAÇÃO
+    // =========================================================================
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    syncDrawSelectionWithSquad();
+    renderAll();
+    cloudSync.init(currentRoomId);
+})();

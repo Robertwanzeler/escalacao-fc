@@ -1,0 +1,269 @@
+import {
+    DEFAULT_ROOM_ID,
+    GK_SKILLS,
+    JERSEY_THEMES,
+    LEGACY_LOCAL_STORAGE_KEY,
+    LOCAL_STORAGE_PREFIX,
+    MODALITIES,
+    OUTFIELD_SKILLS
+} from './config.js';
+
+export function getSkillDefs(isGk) {
+    return isGk ? GK_SKILLS : OUTFIELD_SKILLS;
+}
+
+export function createDefaultSkills(isGk, base = 3) {
+    const defs = getSkillDefs(isGk);
+    const obj = {};
+    defs.forEach(s => { obj[s.key] = base; });
+    return obj;
+}
+
+export function normalizeSkills(skills, isGk) {
+    const defs = getSkillDefs(isGk);
+    const result = {};
+    defs.forEach(def => {
+        const val = skills && Number(skills[def.key]);
+        result[def.key] = (val >= 1 && val <= 5) ? val : 3;
+    });
+    return result;
+}
+
+export function getPlayerSkills(player, isGk) {
+    if (!player) return createDefaultSkills(isGk, 3);
+    if (isGk) {
+        return normalizeSkills(player.skillsGk || (player.isGk ? player.skills : null), true);
+    }
+    return normalizeSkills(player.skillsOutfield || (!player.isGk ? player.skills : null), false);
+}
+
+export function calcPlayerAvg(player, isGk) {
+    if (!player || !player.name) return 0;
+    const defs = getSkillDefs(isGk);
+    const skills = getPlayerSkills(player, isGk);
+    const sum = defs.reduce((acc, s) => acc + skills[s.key], 0);
+    return sum / defs.length;
+}
+
+export function getActiveModality(state) {
+    return MODALITIES[state?.modality] || MODALITIES['11'];
+}
+
+export function getActiveSlots(state) {
+    const mod = getActiveModality(state);
+    return mod.formations[state?.formation] || mod.formations[mod.defaultFormation];
+}
+
+export function calcTeamAvg(state) {
+    const mod = getActiveModality(state);
+    let total = 0;
+    let count = 0;
+    for (let idx = 0; idx < mod.count; idx++) {
+        const p = state.starters[idx];
+        if (p && p.name && p.name.trim()) {
+            total += calcPlayerAvg(p, idx === 0);
+            count++;
+        }
+    }
+    return count > 0 ? total / count : 0;
+}
+
+export function escapeHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function makePlayerRecord({ name, number, isGk, isCaptain = false, skillsOutfield, skillsGk, skills }) {
+    const out = normalizeSkills(skillsOutfield || (!isGk ? skills : null), false);
+    const gk = normalizeSkills(skillsGk || (isGk ? skills : null), true);
+    return {
+        name: String(name).slice(0, 24),
+        number: number ? Number(number) : 10,
+        isGk: Boolean(isGk),
+        isCaptain: Boolean(isCaptain),
+        skillsOutfield: out,
+        skillsGk: gk
+    };
+}
+
+export function getDefaultState() {
+    return {
+        teamName: 'Resenha FC',
+        modality: '11',
+        formation: '4-3-3',
+        jerseyTheme: 'emerald',
+        starters: [
+            makePlayerRecord({ name: 'Alisson', number: 1, isGk: true, skillsGk: { ref: 5, ela: 5, man: 4, rep: 4, pos: 5, sai: 4 } }),
+            makePlayerRecord({ name: 'Guilherme', number: 6, isGk: false, skillsOutfield: { vel: 4, chu: 3, pas: 4, dri: 4, def: 4, fis: 3 } }),
+            makePlayerRecord({ name: 'Marquinhos', number: 4, isGk: false, isCaptain: true, skillsOutfield: { vel: 4, chu: 2, pas: 4, dri: 3, def: 5, fis: 4 } }),
+            makePlayerRecord({ name: 'Gabriel', number: 3, isGk: false, skillsOutfield: { vel: 3, chu: 2, pas: 3, dri: 2, def: 5, fis: 5 } }),
+            makePlayerRecord({ name: 'Danilo', number: 2, isGk: false, skillsOutfield: { vel: 4, chu: 3, pas: 4, dri: 3, def: 4, fis: 4 } }),
+            makePlayerRecord({ name: 'Paquetá', number: 8, isGk: false, skillsOutfield: { vel: 4, chu: 4, pas: 5, dri: 5, def: 3, fis: 4 } }),
+            makePlayerRecord({ name: 'Bruno G.', number: 5, isGk: false, skillsOutfield: { vel: 3, chu: 3, pas: 5, dri: 4, def: 4, fis: 5 } }),
+            makePlayerRecord({ name: 'Andreas', number: 10, isGk: false, skillsOutfield: { vel: 4, chu: 4, pas: 5, dri: 4, def: 3, fis: 3 } }),
+            makePlayerRecord({ name: 'Vini Jr', number: 7, isGk: false, skillsOutfield: { vel: 5, chu: 4, pas: 4, dri: 5, def: 2, fis: 4 } }),
+            makePlayerRecord({ name: 'Pedro', number: 9, isGk: false, skillsOutfield: { vel: 3, chu: 5, pas: 4, dri: 4, def: 2, fis: 4 } }),
+            makePlayerRecord({ name: 'Raphinha', number: 11, isGk: false, skillsOutfield: { vel: 5, chu: 4, pas: 4, dri: 5, def: 3, fis: 4 } })
+        ],
+        reserves: [
+            { id: 'res-1', prefRole: 'GOL', ...makePlayerRecord({ name: 'Bento', number: 12, isGk: true, skillsGk: { ref: 4, ela: 4, man: 4, rep: 4, pos: 4, sai: 3 } }) },
+            { id: 'res-2', prefRole: 'DEF', ...makePlayerRecord({ name: 'Militão', number: 14, isGk: false, skillsOutfield: { vel: 5, chu: 2, pas: 3, dri: 3, def: 5, fis: 4 } }) },
+            { id: 'res-3', prefRole: 'MEI', ...makePlayerRecord({ name: 'Gerson', number: 15, isGk: false, skillsOutfield: { vel: 3, chu: 3, pas: 4, dri: 4, def: 4, fis: 5 } }) },
+            { id: 'res-4', prefRole: 'ATA', ...makePlayerRecord({ name: 'Rodrygo', number: 17, isGk: false, skillsOutfield: { vel: 5, chu: 4, pas: 4, dri: 5, def: 2, fis: 3 } }) },
+            { id: 'res-5', prefRole: 'ATA', ...makePlayerRecord({ name: 'Endrick', number: 19, isGk: false, skillsOutfield: { vel: 5, chu: 4, pas: 3, dri: 4, def: 2, fis: 5 } }) }
+        ],
+        updatedAt: Date.now()
+    };
+}
+
+export function sanitizeState(raw) {
+    const fallback = getDefaultState();
+    if (!raw || typeof raw !== 'object') return fallback;
+
+    const modality = MODALITIES[raw.modality] ? raw.modality : '11';
+    const modDef = MODALITIES[modality];
+    const formation = modDef.formations[raw.formation] ? raw.formation : modDef.defaultFormation;
+    const jerseyTheme = JERSEY_THEMES[raw.jerseyTheme] ? raw.jerseyTheme : 'emerald';
+
+    const rawStarters = Array.isArray(raw.starters) ? raw.starters : [];
+    const starters = Array.from({ length: 11 }, (_, idx) => {
+        const p = rawStarters[idx];
+        if (!p || !p.name) {
+            return idx < fallback.starters.length && rawStarters.length === 0 ? fallback.starters[idx] : null;
+        }
+        const isGk = idx === 0;
+        return makePlayerRecord({
+            name: p.name,
+            number: p.number || (idx + 1),
+            isGk,
+            isCaptain: p.isCaptain,
+            skillsOutfield: p.skillsOutfield,
+            skillsGk: p.skillsGk,
+            skills: p.skills
+        });
+    });
+
+    // Garante no máximo 1 capitão entre os titulares
+    let foundCaptain = false;
+    starters.forEach((p) => {
+        if (!p) return;
+        if (p.isCaptain) {
+            if (foundCaptain) p.isCaptain = false;
+            else foundCaptain = true;
+        }
+    });
+
+    const reserves = Array.isArray(raw.reserves)
+        ? raw.reserves.filter(r => r && r.name).map((r, i) => {
+            const prefRole = ['GOL', 'DEF', 'MEI', 'ATA'].includes(r.prefRole) ? r.prefRole : 'MEI';
+            const isGk = prefRole === 'GOL';
+            const rec = makePlayerRecord({
+                name: r.name,
+                number: r.number || (12 + i),
+                isGk,
+                isCaptain: false,
+                skillsOutfield: r.skillsOutfield,
+                skillsGk: r.skillsGk,
+                skills: r.skills
+            });
+            return {
+                id: r.id || ('res-' + Date.now() + '-' + i),
+                prefRole,
+                ...rec
+            };
+        })
+        : fallback.reserves;
+
+    return {
+        teamName: typeof raw.teamName === 'string' && raw.teamName.trim() ? raw.teamName.slice(0, 28) : fallback.teamName,
+        modality,
+        formation,
+        jerseyTheme,
+        starters,
+        reserves,
+        updatedAt: Number(raw.updatedAt) || Date.now()
+    };
+}
+
+export function sanitizeRoomId(raw) {
+    if (!raw || typeof raw !== 'string') return DEFAULT_ROOM_ID;
+    const cleaned = raw
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 32);
+    return cleaned || DEFAULT_ROOM_ID;
+}
+
+export function getRoomIdFromUrl() {
+    if (typeof window === 'undefined') return DEFAULT_ROOM_ID;
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const raw = params.get('sala');
+        return sanitizeRoomId(raw);
+    } catch {
+        return DEFAULT_ROOM_ID;
+    }
+}
+
+export function setRoomInUrl(roomId) {
+    if (typeof window === 'undefined' || !window.history?.replaceState) return;
+    const clean = sanitizeRoomId(roomId);
+    const url = new URL(window.location.href);
+    if (clean === DEFAULT_ROOM_ID) {
+        url.searchParams.delete('sala');
+    } else {
+        url.searchParams.set('sala', clean);
+    }
+    window.history.replaceState({}, '', url.toString());
+}
+
+export function buildRoomShareUrl(roomId) {
+    if (typeof window === 'undefined') return `?sala=${sanitizeRoomId(roomId)}`;
+    const clean = sanitizeRoomId(roomId);
+    const url = new URL(window.location.href);
+    if (clean === DEFAULT_ROOM_ID) {
+        url.searchParams.delete('sala');
+    } else {
+        url.searchParams.set('sala', clean);
+    }
+    return url.toString();
+}
+
+export function loadLocalState(roomId = DEFAULT_ROOM_ID) {
+    if (typeof localStorage === 'undefined') return getDefaultState();
+    const cleanRoom = sanitizeRoomId(roomId);
+    const key = `${LOCAL_STORAGE_PREFIX}${cleanRoom}`;
+
+    try {
+        const fromLocal = localStorage.getItem(key);
+        if (fromLocal) return sanitizeState(JSON.parse(fromLocal));
+
+        // Migração automática do formato legado v2 apenas para a sala principal
+        if (cleanRoom === DEFAULT_ROOM_ID) {
+            const legacy = localStorage.getItem(LEGACY_LOCAL_STORAGE_KEY);
+            if (legacy) return sanitizeState(JSON.parse(legacy));
+        }
+    } catch {
+        // Ignora erro em WebViews restritas
+    }
+    return getDefaultState();
+}
+
+export function saveLocalState(roomId, state) {
+    if (typeof localStorage === 'undefined') return;
+    const cleanRoom = sanitizeRoomId(roomId);
+    const key = `${LOCAL_STORAGE_PREFIX}${cleanRoom}`;
+    try {
+        localStorage.setItem(key, JSON.stringify(state));
+    } catch {
+        // Ignora erro de quota ou WebView restrita
+    }
+}
