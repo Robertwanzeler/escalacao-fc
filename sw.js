@@ -1,8 +1,9 @@
-const CACHE_NAME = 'tatica-fc-v23';
+const CACHE_NAME = 'tatica-fc-v24';
 const ASSETS = [
     './',
     './index.html',
     './css/styles.css',
+    './css/styles.css?v=24',
     './js/config.js',
     './js/state.js',
     './js/profile.js',
