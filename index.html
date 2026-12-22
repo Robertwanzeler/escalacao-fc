@@ -1229,188 +1229,234 @@
             'use strict';
 
             // =========================================================================
-            // CONFIGURAÇÃO DO SEU FIREBASE (PASSO 2 — OPCIONAL POR ENQUANTO)
-            // Quando criar seu projeto no Firebase, substitua null pelo objeto firebaseConfig
+            // CONFIGURAÇÃO DO SEU FIREBASE (CONECTADO À NUVEM)
             // =========================================================================
-            const CUSTOM_FIREBASE_CONFIG = null;
+            const CUSTOM_FIREBASE_CONFIG = {
+                apiKey: "AIzaSyDNmCdCUx-JVeT-nhqlyIQWn49COyzc4os",
+                authDomain: "escalacao-fc-73264.firebaseapp.com",
+                projectId: "escalacao-fc-73264",
+                storageBucket: "escalacao-fc-73264.firebasestorage.app",
+                messagingSenderId: "545135406935",
+                appId: "1:545135406935:web:24b7bdc5d291400a8c1812",
+                measurementId: "G-EM3TS2Q84V"
+            };
 
             const LOCAL_STORAGE_KEY = 'escalacao_fc_github_v2';
+            const SESSION_STORAGE_KEY = 'escalacao_fc_session_v2';
 
-            // Métricas para jogadores de linha
+            // =========================================================================
+            // MÉTRICAS: JOGADORES DE LINHA vs GOLEIRO
+            // =========================================================================
             const OUTFIELD_SKILLS = [
-                { key: 'velocidade', label: 'Velocidade' },
-                { key: 'chute', label: 'Chute' },
-                { key: 'passe', label: 'Passe' },
-                { key: 'drible', label: 'Drible' },
-                { key: 'defesa', label: 'Defesa' },
-                { key: 'fisico', label: 'Físico' }
+                { key: 'vel', label: 'Velocidade' },
+                { key: 'chu', label: 'Chute' },
+                { key: 'pas', label: 'Passe' },
+                { key: 'dri', label: 'Drible' },
+                { key: 'def', label: 'Defesa' },
+                { key: 'fis', label: 'Físico' }
             ];
 
-            // Métricas exclusivas para goleiros (GOL)
             const GK_SKILLS = [
-                { key: 'reflexo', label: 'Reflexo' },
-                { key: 'elasticidade', label: 'Elasticidade' },
-                { key: 'manejo', label: 'Manejo' },
-                { key: 'reposicao', label: 'Reposição' },
-                { key: 'posicionamento', label: 'Posicionamento' },
-                { key: 'saida', label: 'Saída do Gol' }
+                { key: 'ref', label: 'Reflexo' },
+                { key: 'ela', label: 'Elasticidade' },
+                { key: 'man', label: 'Manejo' },
+                { key: 'rep', label: 'Reposição' },
+                { key: 'pos', label: 'Posicionamento' },
+                { key: 'sai', label: 'Saída do Gol' }
             ];
 
-            // Formações táticas (coordenadas em % no campo vertical)
+            // =========================================================================
+            // FORMAÇÕES TÁTICAS (11 POSIÇÕES — ÍNDICE 0 É SEMPRE GOLEIRO)
+            // =========================================================================
             const FORMATIONS = {
                 '4-3-3': [
-                    { role: 'GOL', x: 50, y: 89 },
-                    { role: 'LD',  x: 84, y: 71 },
-                    { role: 'ZAG', x: 63, y: 74 },
-                    { role: 'ZAG', x: 37, y: 74 },
-                    { role: 'LE',  x: 16, y: 71 },
-                    { role: 'VOL', x: 50, y: 55 },
-                    { role: 'MC',  x: 74, y: 45 },
-                    { role: 'MC',  x: 26, y: 45 },
-                    { role: 'PD',  x: 81, y: 22 },
-                    { role: 'ATA', x: 50, y: 15 },
-                    { role: 'PE',  x: 19, y: 22 }
+                    { role: 'GOL', label: 'Goleiro', x: 50, y: 88 },
+                    { role: 'LE', label: 'Lateral Esq.', x: 16, y: 71 },
+                    { role: 'ZAG', label: 'Zagueiro Esq.', x: 38, y: 74 },
+                    { role: 'ZAG', label: 'Zagueiro Dir.', x: 62, y: 74 },
+                    { role: 'LD', label: 'Lateral Dir.', x: 84, y: 71 },
+                    { role: 'MEI', label: 'Meia Esq.', x: 24, y: 50 },
+                    { role: 'VOL', label: 'Volante', x: 50, y: 55 },
+                    { role: 'MEI', label: 'Meia Dir.', x: 76, y: 50 },
+                    { role: 'PE', label: 'Ponta Esq.', x: 20, y: 24 },
+                    { role: 'ATA', label: 'Centroavante', x: 50, y: 18 },
+                    { role: 'PD', label: 'Ponta Dir.', x: 80, y: 24 }
                 ],
                 '4-4-2': [
-                    { role: 'GOL', x: 50, y: 89 },
-                    { role: 'LD',  x: 84, y: 72 },
-                    { role: 'ZAG', x: 63, y: 74 },
-                    { role: 'ZAG', x: 37, y: 74 },
-                    { role: 'LE',  x: 16, y: 72 },
-                    { role: 'MD',  x: 82, y: 47 },
-                    { role: 'MC',  x: 61, y: 50 },
-                    { role: 'MC',  x: 39, y: 50 },
-                    { role: 'ME',  x: 18, y: 47 },
-                    { role: 'ATA', x: 64, y: 18 },
-                    { role: 'ATA', x: 36, y: 18 }
+                    { role: 'GOL', label: 'Goleiro', x: 50, y: 88 },
+                    { role: 'LE', label: 'Lateral Esq.', x: 16, y: 71 },
+                    { role: 'ZAG', label: 'Zagueiro Esq.', x: 38, y: 74 },
+                    { role: 'ZAG', label: 'Zagueiro Dir.', x: 62, y: 74 },
+                    { role: 'LD', label: 'Lateral Dir.', x: 84, y: 71 },
+                    { role: 'ME', label: 'Meia Esq.', x: 16, y: 48 },
+                    { role: 'VOL', label: 'Volante Esq.', x: 38, y: 52 },
+                    { role: 'VOL', label: 'Volante Dir.', x: 62, y: 52 },
+                    { role: 'MD', label: 'Meia Dir.', x: 84, y: 48 },
+                    { role: 'ATA', label: 'Atacante Esq.', x: 35, y: 22 },
+                    { role: 'ATA', label: 'Atacante Dir.', x: 65, y: 22 }
                 ],
                 '3-5-2': [
-                    { role: 'GOL', x: 50, y: 89 },
-                    { role: 'ZAG', x: 75, y: 74 },
-                    { role: 'ZAG', x: 50, y: 76 },
-                    { role: 'ZAG', x: 25, y: 74 },
-                    { role: 'ALD', x: 85, y: 49 },
-                    { role: 'VOL', x: 62, y: 56 },
-                    { role: 'VOL', x: 38, y: 56 },
-                    { role: 'ALE', x: 15, y: 49 },
-                    { role: 'MEI', x: 50, y: 37 },
-                    { role: 'ATA', x: 64, y: 17 },
-                    { role: 'ATA', x: 36, y: 17 }
+                    { role: 'GOL', label: 'Goleiro', x: 50, y: 88 },
+                    { role: 'ZAG', label: 'Zagueiro Esq.', x: 24, y: 73 },
+                    { role: 'ZAG', label: 'Zagueiro Central', x: 50, y: 75 },
+                    { role: 'ZAG', label: 'Zagueiro Dir.', x: 76, y: 73 },
+                    { role: 'ALA', label: 'Ala Esq.', x: 14, y: 49 },
+                    { role: 'VOL', label: 'Volante Esq.', x: 36, y: 55 },
+                    { role: 'VOL', label: 'Volante Dir.', x: 64, y: 55 },
+                    { role: 'ALA', label: 'Ala Dir.', x: 86, y: 49 },
+                    { role: 'MEI', label: 'Meia Armador', x: 50, y: 39 },
+                    { role: 'ATA', label: 'Atacante Esq.', x: 35, y: 20 },
+                    { role: 'ATA', label: 'Atacante Dir.', x: 65, y: 20 }
                 ],
                 '4-2-3-1': [
-                    { role: 'GOL', x: 50, y: 89 },
-                    { role: 'LD',  x: 84, y: 73 },
-                    { role: 'ZAG', x: 63, y: 75 },
-                    { role: 'ZAG', x: 37, y: 75 },
-                    { role: 'LE',  x: 16, y: 73 },
-                    { role: 'VOL', x: 64, y: 56 },
-                    { role: 'VOL', x: 36, y: 56 },
-                    { role: 'MD',  x: 80, y: 35 },
-                    { role: 'MEI', x: 50, y: 35 },
-                    { role: 'ME',  x: 20, y: 35 },
-                    { role: 'ATA', x: 50, y: 15 }
+                    { role: 'GOL', label: 'Goleiro', x: 50, y: 88 },
+                    { role: 'LE', label: 'Lateral Esq.', x: 16, y: 72 },
+                    { role: 'ZAG', label: 'Zagueiro Esq.', x: 38, y: 75 },
+                    { role: 'ZAG', label: 'Zagueiro Dir.', x: 62, y: 75 },
+                    { role: 'LD', label: 'Lateral Dir.', x: 84, y: 72 },
+                    { role: 'VOL', label: 'Volante Esq.', x: 36, y: 56 },
+                    { role: 'VOL', label: 'Volante Dir.', x: 64, y: 56 },
+                    { role: 'MEI', label: 'Meia Esq.', x: 20, y: 37 },
+                    { role: 'MEI', label: 'Meia Central', x: 50, y: 37 },
+                    { role: 'MEI', label: 'Meia Dir.', x: 80, y: 37 },
+                    { role: 'ATA', label: 'Centroavante', x: 50, y: 18 }
                 ]
             };
 
-            function defaultSkills(isGk, vals) {
+            // =========================================================================
+            // ELENCO PADRÃO PRÉ-CADASTRADO (11 TITULARES + 5 RESERVAS)
+            // =========================================================================
+            function createDefaultSkills(isGk, base = 3) {
                 const list = isGk ? GK_SKILLS : OUTFIELD_SKILLS;
                 const obj = {};
-                list.forEach((s, idx) => {
-                    obj[s.key] = (vals && typeof vals[idx] === 'number') ? vals[idx] : 3;
-                });
+                list.forEach(s => { obj[s.key] = base; });
                 return obj;
             }
 
-            // Elenco inicial já pré-cadastrado (11 titulares + 5 reservas)
-            function createDefaultState() {
+            function getDefaultState() {
                 return {
                     teamName: 'Resenha FC',
                     formation: '4-3-3',
-                    players: [
-                        { name: 'Alisson',   number: 1,  skills: defaultSkills(true,  [5, 5, 4, 4, 5, 4]) },
-                        { name: 'Danilo',    number: 2,  skills: defaultSkills(false, [4, 3, 4, 3, 4, 4]) },
-                        { name: 'Marquinhos',number: 4,  skills: defaultSkills(false, [4, 2, 4, 3, 5, 4]) },
-                        { name: 'Militão',   number: 3,  skills: defaultSkills(false, [5, 3, 3, 3, 5, 5]) },
-                        { name: 'Guilherme', number: 6,  skills: defaultSkills(false, [4, 3, 4, 4, 4, 4]) },
-                        { name: 'Casemiro',  number: 5,  skills: defaultSkills(false, [3, 4, 4, 3, 5, 5]) },
-                        { name: 'Bruno G.',  number: 8,  skills: defaultSkills(false, [4, 4, 5, 4, 4, 4]) },
-                        { name: 'Paquetá',   number: 10, skills: defaultSkills(false, [4, 4, 5, 5, 3, 4]) },
-                        { name: 'Raphinha',  number: 11, skills: defaultSkills(false, [5, 4, 4, 5, 3, 4]) },
-                        { name: 'Pedro',     number: 9,  skills: defaultSkills(false, [3, 5, 4, 4, 2, 5]) },
-                        { name: 'Vini Jr',   number: 7,  skills: defaultSkills(false, [5, 4, 4, 5, 2, 4]) }
+                    starters: [
+                        { name: 'Alisson', number: 1, isGk: true, skills: { ref: 5, ela: 5, man: 4, rep: 4, pos: 5, sai: 4 } },
+                        { name: 'Guilherme', number: 6, isGk: false, skills: { vel: 4, chu: 3, pas: 4, dri: 4, def: 4, fis: 3 } },
+                        { name: 'Marquinhos', number: 4, isGk: false, skills: { vel: 4, chu: 2, pas: 4, dri: 3, def: 5, fis: 4 } },
+                        { name: 'Gabriel', number: 3, isGk: false, skills: { vel: 3, chu: 2, pas: 3, dri: 2, def: 5, fis: 5 } },
+                        { name: 'Danilo', number: 2, isGk: false, skills: { vel: 4, chu: 3, pas: 4, dri: 3, def: 4, fis: 4 } },
+                        { name: 'Paquetá', number: 8, isGk: false, skills: { vel: 4, chu: 4, pas: 5, dri: 5, def: 3, fis: 4 } },
+                        { name: 'Bruno G.', number: 5, isGk: false, skills: { vel: 3, chu: 3, pas: 5, dri: 4, def: 4, fis: 5 } },
+                        { name: 'Andreas', number: 10, isGk: false, skills: { vel: 4, chu: 4, pas: 5, dri: 4, def: 3, fis: 3 } },
+                        { name: 'Vini Jr', number: 7, isGk: false, skills: { vel: 5, chu: 4, pas: 4, dri: 5, def: 2, fis: 4 } },
+                        { name: 'Pedro', number: 9, isGk: false, skills: { vel: 3, chu: 5, pas: 4, dri: 4, def: 2, fis: 4 } },
+                        { name: 'Raphinha', number: 11, isGk: false, skills: { vel: 5, chu: 4, pas: 4, dri: 5, def: 3, fis: 4 } }
                     ],
                     reserves: [
-                        { id: 'r1', name: 'Ederson',   number: 12, prefRole: 'GOL', skills: defaultSkills(true,  [4, 4, 4, 5, 4, 5]) },
-                        { id: 'r2', name: 'Bremer',    number: 14, prefRole: 'DEF', skills: defaultSkills(false, [4, 2, 3, 2, 5, 5]) },
-                        { id: 'r3', name: 'André',     number: 15, prefRole: 'MEI', skills: defaultSkills(false, [4, 3, 4, 4, 4, 4]) },
-                        { id: 'r4', name: 'Rodrygo',   number: 17, prefRole: 'ATA', skills: defaultSkills(false, [5, 4, 4, 5, 2, 3]) },
-                        { id: 'r5', name: 'Endrick',   number: 19, prefRole: 'ATA', skills: defaultSkills(false, [5, 5, 3, 4, 2, 4]) }
-                    ]
+                        { id: 'res-1', name: 'Bento', number: 12, prefRole: 'GOL', isGk: true, skills: { ref: 4, ela: 4, man: 4, rep: 4, pos: 4, sai: 3 } },
+                        { id: 'res-2', name: 'Militão', number: 14, prefRole: 'DEF', isGk: false, skills: { vel: 5, chu: 2, pas: 3, dri: 3, def: 5, fis: 4 } },
+                        { id: 'res-3', name: 'Gerson', number: 15, prefRole: 'MEI', isGk: false, skills: { vel: 3, chu: 3, pas: 4, dri: 4, def: 4, fis: 5 } },
+                        { id: 'res-4', name: 'Rodrygo', number: 17, prefRole: 'ATA', isGk: false, skills: { vel: 5, chu: 4, pas: 4, dri: 5, def: 2, fis: 3 } },
+                        { id: 'res-5', name: 'Endrick', number: 19, prefRole: 'ATA', isGk: false, skills: { vel: 5, chu: 4, pas: 3, dri: 4, def: 2, fis: 5 } }
+                    ],
+                    updatedAt: Date.now()
                 };
             }
 
-            let state = createDefaultState();
-
-            // Contexto do editor aberto
-            let editorCtx = {
-                mode: 'starter', // 'starter' | 'reserve' | 'new-reserve'
-                index: -1,
-                reserveId: null,
-                prefRole: 'MEI',
-                skills: {}
-            };
-
-            let pendingConfirmFn = null;
+            // =========================================================================
+            // ESTADO DA APLICAÇÃO & REFERÊNCIAS DOM
+            // =========================================================================
+            let state = loadLocalState();
+            let editingContext = null; // { type: 'starter' | 'reserve' | 'new-reserve', index, draftSkills, draftRole }
+            let confirmCallback = null;
             let toastTimer = null;
 
-            // Variáveis de sincronização online (Firebase opcional)
-            let currentUser = null;
-            let lineupDocRef = null;
-            let saveTimeout = null;
-            let firestoreSetDoc = null;
+            // Variáveis de sincronização na nuvem (Firebase)
+            let cloudDb = null;
+            let cloudDocRef = null;
+            let cloudSetDoc = null;
+            let cloudReady = false;
+            let isApplyingRemote = false;
+
+            const el = {
+                teamNameInput: document.getElementById('teamNameInput'),
+                statusDot: document.getElementById('statusDot'),
+                statusText: document.getElementById('statusText'),
+                countText: document.getElementById('countText'),
+                overallRating: document.getElementById('overallRating'),
+                formationBar: document.getElementById('formationBar'),
+                pitchPlayers: document.getElementById('pitchPlayers'),
+                reservesTitle: document.getElementById('reservesTitle'),
+                reservesList: document.getElementById('reservesList'),
+                btnAddReserve: document.getElementById('btnAddReserve'),
+                squadStartersList: document.getElementById('squadStartersList'),
+                squadReservesList: document.getElementById('squadReservesList'),
+                btnResetDefault: document.getElementById('btnResetDefault'),
+                btnClearAll: document.getElementById('btnClearAll'),
+
+                // Player Sheet
+                playerSheet: document.getElementById('playerSheet'),
+                sheetTitle: document.getElementById('sheetTitle'),
+                sheetSubtitle: document.getElementById('sheetSubtitle'),
+                inputPlayerName: document.getElementById('inputPlayerName'),
+                inputPlayerNumber: document.getElementById('inputPlayerNumber'),
+                reserveRoleGroup: document.getElementById('reserveRoleGroup'),
+                roleSelector: document.getElementById('roleSelector'),
+                skillsBoxTitle: document.getElementById('skillsBoxTitle'),
+                sheetAvgBadge: document.getElementById('sheetAvgBadge'),
+                skillsEditorList: document.getElementById('skillsEditorList'),
+                btnSwapFromStarter: document.getElementById('btnSwapFromStarter'),
+                btnRemovePlayer: document.getElementById('btnRemovePlayer'),
+                btnSavePlayer: document.getElementById('btnSavePlayer'),
+
+                // Swap Sheet
+                swapSheet: document.getElementById('swapSheet'),
+                swapTitle: document.getElementById('swapTitle'),
+                swapSubtitle: document.getElementById('swapSubtitle'),
+                swapList: document.getElementById('swapList'),
+
+                // Confirm Sheet
+                confirmSheet: document.getElementById('confirmSheet'),
+                confirmTitle: document.getElementById('confirmTitle'),
+                confirmDesc: document.getElementById('confirmDesc'),
+                btnConfirmAction: document.getElementById('btnConfirmAction'),
+
+                toast: document.getElementById('toast')
+            };
 
             // =========================================================================
-            // UTILITÁRIOS DE HABILIDADES E MÉDIAS
+            // UTILITÁRIOS DE CÁLCULO & ARMAZENAMENTO
             // =========================================================================
             function getSkillDefs(isGk) {
                 return isGk ? GK_SKILLS : OUTFIELD_SKILLS;
             }
 
-            function ensurePlayerSkills(player, isGk) {
+            function normalizeSkills(skills, isGk) {
                 const defs = getSkillDefs(isGk);
-                if (!player.skills || typeof player.skills !== 'object') {
-                    player.skills = {};
-                }
+                const result = {};
                 defs.forEach(def => {
-                    const v = Number(player.skills[def.key]);
-                    if (!Number.isFinite(v) || v < 1 || v > 5) {
-                        player.skills[def.key] = 3;
-                    }
+                    const val = skills && Number(skills[def.key]);
+                    result[def.key] = (val >= 1 && val <= 5) ? val : 3;
                 });
-                return player.skills;
+                return result;
             }
 
-            function getPlayerAverage(player, isGk) {
-                if (!player || !player.name || !player.name.trim()) return 0;
+            function calcPlayerAvg(player, isGk) {
+                if (!player || !player.name) return 0;
                 const defs = getSkillDefs(isGk);
-                const skills = ensurePlayerSkills(player, isGk);
+                const skills = normalizeSkills(player.skills, isGk);
+                const sum = defs.reduce((acc, s) => acc + skills[s.key], 0);
+                return sum / defs.length;
+            }
+
+            function calcTeamAvg() {
                 let total = 0;
-                defs.forEach(def => {
-                    total += Number(skills[def.key]) || 3;
-                });
-                return total / defs.length;
-            }
-
-            function getTeamOverall() {
-                let sum = 0;
                 let count = 0;
-                state.players.forEach((p, idx) => {
+                state.starters.forEach((p, idx) => {
                     if (p && p.name && p.name.trim()) {
-                        sum += getPlayerAverage(p, idx === 0);
+                        total += calcPlayerAvg(p, idx === 0);
                         count++;
                     }
                 });
-                return count > 0 ? sum / count : 0;
+                return count > 0 ? total / count : 0;
             }
 
             function escapeHtml(str) {
@@ -1421,256 +1467,254 @@
                     .replace(/"/g, '&quot;');
             }
 
+            function starIconSvg(size = 12) {
+                return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
+            }
+
             function showToast(msg) {
-                const el = document.getElementById('toast');
-                el.textContent = msg;
-                el.classList.add('show');
+                el.toast.textContent = msg;
+                el.toast.classList.add('show');
                 clearTimeout(toastTimer);
                 toastTimer = setTimeout(() => {
-                    el.classList.remove('show');
+                    el.toast.classList.remove('show');
                 }, 2200);
             }
 
-            function setStatusText(text, mode) {
-                const dot = document.getElementById('statusDot');
-                const label = document.getElementById('statusText');
-                if (label) label.textContent = text;
-                if (dot) {
-                    dot.className = 'status-dot' + (mode ? ' ' + mode : '');
-                }
+            function setStatus(mode, text) {
+                el.statusDot.className = 'status-dot' + (mode ? ' ' + mode : '');
+                el.statusText.textContent = text;
             }
 
-            // =========================================================================
-            // PERSISTÊNCIA LOCAL (GITHUB PAGES / OFFLINE) + NUVEM OPCIONAL
-            // =========================================================================
+            function sanitizeState(raw) {
+                const fallback = getDefaultState();
+                if (!raw || typeof raw !== 'object') return fallback;
+                const formation = FORMATIONS[raw.formation] ? raw.formation : '4-3-3';
+                const starters = Array.isArray(raw.starters) && raw.starters.length === 11
+                    ? raw.starters.map((p, idx) => {
+                        if (!p || !p.name) return null;
+                        const isGk = idx === 0;
+                        return {
+                            name: String(p.name).slice(0, 24),
+                            number: p.number ? Number(p.number) : (idx + 1),
+                            isGk,
+                            skills: normalizeSkills(p.skills, isGk)
+                        };
+                    })
+                    : fallback.starters;
+
+                const reserves = Array.isArray(raw.reserves)
+                    ? raw.reserves.filter(r => r && r.name).map((r, i) => {
+                        const prefRole = ['GOL', 'DEF', 'MEI', 'ATA'].includes(r.prefRole) ? r.prefRole : 'MEI';
+                        const isGk = prefRole === 'GOL';
+                        return {
+                            id: r.id || ('res-' + Date.now() + '-' + i),
+                            name: String(r.name).slice(0, 24),
+                            number: r.number ? Number(r.number) : (12 + i),
+                            prefRole,
+                            isGk,
+                            skills: normalizeSkills(r.skills, isGk)
+                        };
+                    })
+                    : fallback.reserves;
+
+                return {
+                    teamName: typeof raw.teamName === 'string' && raw.teamName.trim() ? raw.teamName.slice(0, 28) : fallback.teamName,
+                    formation,
+                    starters,
+                    reserves,
+                    updatedAt: raw.updatedAt || Date.now()
+                };
+            }
+
             function loadLocalState() {
                 try {
-                    const raw = localStorage.getItem(LOCAL_STORAGE_KEY) || sessionStorage.getItem(LOCAL_STORAGE_KEY);
-                    if (!raw) return;
-                    const parsed = JSON.parse(raw);
-                    if (parsed && typeof parsed === 'object') {
-                        if (typeof parsed.teamName === 'string') state.teamName = parsed.teamName;
-                        if (parsed.formation && FORMATIONS[parsed.formation]) state.formation = parsed.formation;
-                        if (Array.isArray(parsed.players) && parsed.players.length === 11) state.players = parsed.players;
-                        if (Array.isArray(parsed.reserves)) state.reserves = parsed.reserves;
-                    }
-                } catch (e) {
-                    // Ignora se o navegador restringir storage
+                    const fromSession = sessionStorage.getItem(SESSION_STORAGE_KEY);
+                    if (fromSession) return sanitizeState(JSON.parse(fromSession));
+                } catch (e) { /* ignora em WebView restrita */ }
+
+                try {
+                    const fromLocal = localStorage.getItem(LOCAL_STORAGE_KEY);
+                    if (fromLocal) return sanitizeState(JSON.parse(fromLocal));
+                } catch (e) { /* ignora em WebView restrita */ }
+
+                return getDefaultState();
+            }
+
+            function saveState(pushToCloud = true) {
+                state.updatedAt = Date.now();
+                const serialized = JSON.stringify(state);
+                try { sessionStorage.setItem(SESSION_STORAGE_KEY, serialized); } catch (e) {}
+                try { localStorage.setItem(LOCAL_STORAGE_KEY, serialized); } catch (e) {}
+
+                if (pushToCloud && cloudReady && cloudDocRef && cloudSetDoc && !isApplyingRemote) {
+                    setStatus('syncing', 'Salvando...');
+                    cloudSetDoc(cloudDocRef, state)
+                        .then(() => setStatus('online', 'Online'))
+                        .catch(() => setStatus('', 'Salvo local'));
                 }
             }
 
-            function saveLocalState() {
-                const payload = JSON.stringify({
-                    teamName: state.teamName,
-                    formation: state.formation,
-                    players: state.players,
-                    reserves: state.reserves
-                });
-                try { localStorage.setItem(LOCAL_STORAGE_KEY, payload); } catch (e) {}
-                try { sessionStorage.setItem(LOCAL_STORAGE_KEY, payload); } catch (e) {}
-            }
-
-            function saveState() {
-                saveLocalState();
-
-                if (!currentUser || !lineupDocRef || !firestoreSetDoc) {
-                    setStatusText('Salvo local', 'online');
+            // =========================================================================
+            // SINCRONIZAÇÃO NA NUVEM (FIREBASE FIRESTORE)
+            // =========================================================================
+            async function initCloudSync() {
+                if (!CUSTOM_FIREBASE_CONFIG || !CUSTOM_FIREBASE_CONFIG.apiKey) {
+                    setStatus('online', 'Salvo local');
                     return;
                 }
 
-                setStatusText('Salvando...', 'syncing');
-                clearTimeout(saveTimeout);
-                saveTimeout = setTimeout(async () => {
-                    if (!currentUser || !lineupDocRef || !firestoreSetDoc) return;
-                    try {
-                        await firestoreSetDoc(lineupDocRef, {
-                            teamName: state.teamName,
-                            formation: state.formation,
-                            players: state.players,
-                            reserves: state.reserves,
-                            updatedAt: Date.now()
-                        });
-                        setStatusText('Online', 'online');
-                    } catch (err) {
-                        console.error('Erro ao salvar online:', err);
-                        setStatusText('Salvo local', 'online');
-                    }
-                }, 250);
-            }
-
-            async function initOnlineSync() {
-                const appId = typeof __app_id !== 'undefined' ? __app_id : 'escalacao-fc-app';
-                let firebaseConfig = CUSTOM_FIREBASE_CONFIG;
-
+                setStatus('syncing', 'Conectando...');
                 try {
-                    if (!firebaseConfig && typeof __firebase_config !== 'undefined' && __firebase_config) {
-                        firebaseConfig = JSON.parse(__firebase_config);
-                    }
-                } catch (e) {
-                    firebaseConfig = null;
-                }
-
-                if (!firebaseConfig) {
-                    setStatusText('Salvo local', 'online');
-                    return;
-                }
-
-                try {
-                    setStatusText('Conectando...', 'syncing');
                     const [appMod, authMod, fsMod] = await Promise.all([
-                        import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
-                        import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
-                        import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
+                        import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
+                        import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js'),
+                        import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js')
                     ]);
 
-                    const app = appMod.initializeApp(firebaseConfig);
+                    const app = appMod.initializeApp(CUSTOM_FIREBASE_CONFIG);
                     const auth = authMod.getAuth(app);
-                    const db = fsMod.getFirestore(app);
-                    firestoreSetDoc = fsMod.setDoc;
+                    cloudDb = fsMod.getFirestore(app);
+                    cloudSetDoc = fsMod.setDoc;
+                    cloudDocRef = fsMod.doc(cloudDb, 'escalacoes', 'time_principal');
 
-                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                        const cred = await authMod.signInWithCustomToken(auth, __initial_auth_token);
-                        currentUser = cred.user;
-                    } else {
-                        const cred = await authMod.signInAnonymously(auth);
-                        currentUser = cred.user;
-                    }
+                    await authMod.signInAnonymously(auth);
+                    cloudReady = true;
+                    setStatus('online', 'Online');
 
-                    lineupDocRef = fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'lineups', 'main');
-
-                    fsMod.onSnapshot(lineupDocRef, (snap) => {
-                        if (snap.exists()) {
-                            const data = snap.data();
-                            if (data) {
-                                if (typeof data.teamName === 'string') state.teamName = data.teamName;
-                                if (data.formation && FORMATIONS[data.formation]) state.formation = data.formation;
-                                if (Array.isArray(data.players) && data.players.length === 11) state.players = data.players;
-                                if (Array.isArray(data.reserves)) state.reserves = data.reserves;
-                                saveLocalState();
+                    fsMod.onSnapshot(
+                        cloudDocRef,
+                        (snap) => {
+                            if (snap.exists()) {
+                                isApplyingRemote = true;
+                                state = sanitizeState(snap.data());
+                                saveState(false);
                                 renderAll();
-                                setStatusText('Online', 'online');
+                                isApplyingRemote = false;
+                                setStatus('online', 'Online');
+                            } else {
+                                // Primeira vez: sobe o elenco atual para a nuvem
+                                cloudSetDoc(cloudDocRef, state).catch(() => {});
                             }
-                        } else {
-                            saveState();
+                        },
+                        () => {
+                            cloudReady = false;
+                            setStatus('', 'Salvo local');
                         }
-                    }, (err) => {
-                        console.error('Erro no listener online:', err);
-                        setStatusText('Salvo local', 'online');
-                    });
+                    );
                 } catch (err) {
-                    console.error('Modo offline/local ativo:', err);
-                    setStatusText('Salvo local', 'online');
+                    cloudReady = false;
+                    setStatus('', 'Salvo local');
                 }
             }
 
             // =========================================================================
-            // RENDERIZAÇÃO DA INTERFACE
+            // RENDERIZAÇÃO GERAL
             // =========================================================================
             function renderHeader() {
-                const nameInput = document.getElementById('teamNameInput');
-                if (document.activeElement !== nameInput) {
-                    nameInput.value = state.teamName;
+                if (document.activeElement !== el.teamNameInput) {
+                    el.teamNameInput.value = state.teamName;
                 }
 
-                const filledStarters = state.players.filter(p => p && p.name && p.name.trim()).length;
-                document.getElementById('countText').textContent =
-                    `${filledStarters}/11 titulares • ${state.reserves.length} reservas`;
+                const startersCount = state.starters.filter(p => p && p.name).length;
+                const reservesCount = state.reserves.length;
+                el.countText.textContent = `${startersCount}/11 titulares • ${reservesCount} reserva${reservesCount === 1 ? '' : 's'}`;
+                el.overallRating.textContent = calcTeamAvg().toFixed(1);
 
-                document.getElementById('overallRating').textContent = getTeamOverall().toFixed(1);
-
-                document.querySelectorAll('.formation-btn').forEach(btn => {
+                el.formationBar.querySelectorAll('.formation-btn').forEach(btn => {
                     btn.classList.toggle('active', btn.dataset.formation === state.formation);
                 });
             }
 
             function renderPitch() {
-                const container = document.getElementById('pitchPlayers');
                 const slots = FORMATIONS[state.formation] || FORMATIONS['4-3-3'];
                 let html = '';
 
                 slots.forEach((slot, idx) => {
-                    const player = state.players[idx] || { name: '', number: '' };
-                    const hasName = Boolean(player.name && player.name.trim());
+                    const player = state.starters[idx];
                     const isGk = idx === 0;
-                    const avg = hasName ? getPlayerAverage(player, isGk).toFixed(1) : '';
-                    const discClass = 'player-disc' + (isGk ? ' is-gk' : '') + (!hasName ? ' is-empty' : '');
-                    const labelText = hasName ? escapeHtml(player.name.trim()) : '+ Escalar';
-                    const numText = hasName ? (player.number || (idx + 1)) : '+';
+                    const hasPlayer = Boolean(player && player.name);
+                    const avg = hasPlayer ? calcPlayerAvg(player, isGk).toFixed(1) : '';
+                    const discClass = hasPlayer
+                        ? (isGk ? 'player-disc is-gk' : 'player-disc')
+                        : 'player-disc is-empty';
 
                     html += `
                         <button
                             type="button"
                             class="player-node"
-                            style="left:${slot.x}%; top:${slot.y}%;"
-                            data-starter-idx="${idx}"
-                            aria-label="Editar ${slot.role}"
+                            style="left:${slot.x}%;top:${slot.y}%;"
+                            data-starter-index="${idx}"
+                            aria-label="${hasPlayer ? escapeHtml(player.name) : 'Adicionar ' + slot.label}"
                         >
                             <div class="${discClass}">
-                                <span>${escapeHtml(numText)}</span>
-                                ${hasName ? `<span class="player-star-pill">★ ${avg}</span>` : ''}
+                                <span>${hasPlayer ? escapeHtml(player.number || (idx + 1)) : '+'}</span>
+                                ${hasPlayer ? `<span class="player-star-pill">${starIconSvg(9)}${avg}</span>` : ''}
                             </div>
                             <div class="player-tag">
-                                <span class="player-tag-name">${labelText}</span>
+                                <span class="player-tag-name">${hasPlayer ? escapeHtml(player.name) : 'Vazio'}</span>
                                 <span class="player-tag-role">${slot.role}</span>
                             </div>
                         </button>
                     `;
                 });
 
-                container.innerHTML = html;
+                el.pitchPlayers.innerHTML = html;
             }
 
             function renderReserves() {
-                const title = document.getElementById('reservesTitle');
-                const list = document.getElementById('reservesList');
-                title.textContent = `Banco de Reservas (${state.reserves.length})`;
+                el.reservesTitle.textContent = `Banco de Reservas (${state.reserves.length})`;
 
                 if (state.reserves.length === 0) {
-                    list.innerHTML = '<div class="empty-box">Nenhum jogador no banco de reservas.<br>Toque em <strong>Adicionar Reserva</strong> para cadastrar.</div>';
+                    el.reservesList.innerHTML = `
+                        <div class="empty-box">
+                            Nenhum jogador no banco de reservas.<br>
+                            Toque em <strong>+ Adicionar Reserva</strong> acima para cadastrar.
+                        </div>
+                    `;
                     return;
                 }
 
-                list.innerHTML = state.reserves.map(r => {
-                    const isGk = r.prefRole === 'GOL';
-                    const avg = getPlayerAverage(r, isGk).toFixed(1);
+                el.reservesList.innerHTML = state.reserves.map((res, idx) => {
+                    const isGk = res.prefRole === 'GOL';
+                    const avg = calcPlayerAvg(res, isGk).toFixed(1);
                     return `
                         <div class="player-card">
                             <div class="card-top">
-                                <div class="card-avatar ${isGk ? 'is-gk' : ''}">${escapeHtml(r.number || '-')}</div>
+                                <div class="card-avatar ${isGk ? 'is-gk' : ''}">${escapeHtml(res.number || '--')}</div>
                                 <div class="card-info">
-                                    <div class="card-name">${escapeHtml(r.name)}</div>
+                                    <div class="card-name">${escapeHtml(res.name)}</div>
                                     <div class="card-sub">
-                                        <span class="role-chip ${isGk ? 'is-gk' : ''}">${escapeHtml(r.prefRole || 'MEI')}</span>
+                                        <span class="role-chip ${isGk ? 'is-gk' : ''}">${res.prefRole}</span>
                                         <span>${isGk ? 'Métricas de Goleiro' : 'Jogador de Linha'}</span>
                                     </div>
                                 </div>
-                                <div class="card-avg">★ ${avg}</div>
+                                <div class="card-avg">${starIconSvg(13)} ${avg}</div>
                             </div>
                             <div class="card-actions">
-                                <button type="button" class="btn-card accent" data-swap-reserve="${escapeHtml(r.id)}">Escalar no Campo</button>
-                                <button type="button" class="btn-card" data-edit-reserve="${escapeHtml(r.id)}">Editar</button>
+                                <button type="button" class="btn-card accent" data-escalar-reserve="${idx}">Escalar no Campo</button>
+                                <button type="button" class="btn-card" data-edit-reserve="${idx}">Editar</button>
                             </div>
                         </div>
                     `;
                 }).join('');
             }
 
-            function buildSkillBarsHtml(player, isGk) {
+            function buildSkillsGridHtml(player, isGk) {
                 const defs = getSkillDefs(isGk);
-                const skills = ensurePlayerSkills(player, isGk);
+                const skills = normalizeSkills(player.skills, isGk);
                 return `
                     <div class="skills-grid">
-                        ${defs.map(def => {
-                            const val = Number(skills[def.key]) || 3;
+                        ${defs.map(s => {
+                            const val = skills[s.key];
                             const pct = (val / 5) * 100;
                             return `
                                 <div class="skill-mini">
                                     <div class="skill-mini-head">
-                                        <span>${def.label}</span>
-                                        <span class="skill-mini-val">${val}/5</span>
+                                        <span>${s.label}</span>
+                                        <span class="skill-mini-val">${val}★</span>
                                     </div>
                                     <div class="skill-bar-bg">
-                                        <div class="skill-bar-fill ${isGk ? 'is-gk' : ''}" style="width:${pct}%;"></div>
+                                        <div class="skill-bar-fill ${isGk ? 'is-gk' : ''}" style="width:${pct}%"></div>
                                     </div>
                                 </div>
                             `;
@@ -1681,53 +1725,67 @@
 
             function renderSquad() {
                 const slots = FORMATIONS[state.formation] || FORMATIONS['4-3-3'];
-                const startersEl = document.getElementById('squadStartersList');
-                const reservesEl = document.getElementById('squadReservesList');
 
-                startersEl.innerHTML = state.players.map((p, idx) => {
-                    const slot = slots[idx];
+                el.squadStartersList.innerHTML = slots.map((slot, idx) => {
+                    const p = state.starters[idx];
                     const isGk = idx === 0;
-                    const hasName = Boolean(p && p.name && p.name.trim());
-                    const avg = hasName ? getPlayerAverage(p, isGk).toFixed(1) : '—';
+                    if (!p || !p.name) {
+                        return `
+                            <div class="player-card" style="opacity:0.75;">
+                                <div class="card-top">
+                                    <div class="card-avatar ${isGk ? 'is-gk' : ''}">+</div>
+                                    <div class="card-info">
+                                        <div class="card-name">Posição vazia</div>
+                                        <div class="card-sub">
+                                            <span class="role-chip ${isGk ? 'is-gk' : ''}">${slot.role}</span>
+                                            <span>${slot.label}</span>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn-card accent" style="flex:0 0 auto;padding:7px 12px;" data-starter-index="${idx}">Escalar</button>
+                                </div>
+                            </div>
+                        `;
+                    }
 
+                    const avg = calcPlayerAvg(p, isGk).toFixed(1);
                     return `
-                        <div class="player-card" data-starter-idx="${idx}" style="cursor:pointer;">
+                        <div class="player-card" data-starter-index="${idx}" style="cursor:pointer;">
                             <div class="card-top">
-                                <div class="card-avatar ${isGk ? 'is-gk' : ''}">${hasName ? escapeHtml(p.number || (idx + 1)) : '+'}</div>
+                                <div class="card-avatar ${isGk ? 'is-gk' : ''}">${escapeHtml(p.number || (idx + 1))}</div>
                                 <div class="card-info">
-                                    <div class="card-name">${hasName ? escapeHtml(p.name) : 'Posição livre'}</div>
+                                    <div class="card-name">${escapeHtml(p.name)}</div>
                                     <div class="card-sub">
                                         <span class="role-chip ${isGk ? 'is-gk' : ''}">${slot.role}</span>
-                                        <span>${hasName ? (isGk ? 'Goleiro Titular' : 'Titular') : 'Toque para escalar'}</span>
+                                        <span>${slot.label}</span>
                                     </div>
                                 </div>
-                                <div class="card-avg">★ ${avg}</div>
+                                <div class="card-avg">${starIconSvg(13)} ${avg}</div>
                             </div>
-                            ${hasName ? buildSkillBarsHtml(p, isGk) : ''}
+                            ${buildSkillsGridHtml(p, isGk)}
                         </div>
                     `;
                 }).join('');
 
                 if (state.reserves.length === 0) {
-                    reservesEl.innerHTML = '<div class="empty-box">Banco de reservas vazio.</div>';
+                    el.squadReservesList.innerHTML = `<div class="empty-box">Nenhum reserva cadastrado.</div>`;
                 } else {
-                    reservesEl.innerHTML = state.reserves.map(r => {
-                        const isGk = r.prefRole === 'GOL';
-                        const avg = getPlayerAverage(r, isGk).toFixed(1);
+                    el.squadReservesList.innerHTML = state.reserves.map((res, idx) => {
+                        const isGk = res.prefRole === 'GOL';
+                        const avg = calcPlayerAvg(res, isGk).toFixed(1);
                         return `
-                            <div class="player-card" data-edit-reserve="${escapeHtml(r.id)}" style="cursor:pointer;">
+                            <div class="player-card" data-edit-reserve="${idx}" style="cursor:pointer;">
                                 <div class="card-top">
-                                    <div class="card-avatar ${isGk ? 'is-gk' : ''}">${escapeHtml(r.number || '-')}</div>
+                                    <div class="card-avatar ${isGk ? 'is-gk' : ''}">${escapeHtml(res.number || '--')}</div>
                                     <div class="card-info">
-                                        <div class="card-name">${escapeHtml(r.name)}</div>
+                                        <div class="card-name">${escapeHtml(res.name)}</div>
                                         <div class="card-sub">
-                                            <span class="role-chip ${isGk ? 'is-gk' : ''}">${escapeHtml(r.prefRole || 'MEI')}</span>
-                                            <span>Reserva</span>
+                                            <span class="role-chip ${isGk ? 'is-gk' : ''}">${res.prefRole}</span>
+                                            <span>Banco de Reservas</span>
                                         </div>
                                     </div>
-                                    <div class="card-avg">★ ${avg}</div>
+                                    <div class="card-avg">${starIconSvg(13)} ${avg}</div>
                                 </div>
-                                ${buildSkillBarsHtml(r, isGk)}
+                                ${buildSkillsGridHtml(res, isGk)}
                             </div>
                         `;
                     }).join('');
@@ -1742,38 +1800,30 @@
             }
 
             // =========================================================================
-            // CONTROLE DE BOTTOM SHEETS
+            // CONTROLE DOS BOTTOM SHEETS
             // =========================================================================
-            function showSheet(id) {
-                const el = document.getElementById(id);
-                if (el) el.classList.add('open');
+            function showSheet(sheetEl) {
+                sheetEl.classList.add('open');
             }
 
-            function hideSheet(id) {
-                const el = document.getElementById(id);
-                if (el) el.classList.remove('open');
+            function hideSheet(sheetEl) {
+                sheetEl.classList.remove('open');
             }
 
-            function isEditorGk() {
-                if (editorCtx.mode === 'starter') return editorCtx.index === 0;
-                return editorCtx.prefRole === 'GOL';
-            }
-
-            function renderEditorSkills() {
-                const isGk = isEditorGk();
+            function renderSkillsEditor() {
+                if (!editingContext) return;
+                const isGk = editingContext.isGk;
                 const defs = getSkillDefs(isGk);
-                const listEl = document.getElementById('skillsEditorList');
-                const titleEl = document.getElementById('skillsBoxTitle');
-                const avgEl = document.getElementById('sheetAvgBadge');
+                editingContext.draftSkills = normalizeSkills(editingContext.draftSkills, isGk);
 
-                titleEl.textContent = isGk ? 'Métricas de Goleiro (1 a 5 ★)' : 'Habilidades de Linha (1 a 5 ★)';
+                el.skillsBoxTitle.textContent = isGk
+                    ? 'Habilidades de Goleiro (1 a 5 ★)'
+                    : 'Habilidades de Linha (1 a 5 ★)';
 
                 let sum = 0;
-                listEl.innerHTML = defs.map(def => {
-                    const val = Number(editorCtx.skills[def.key]) || 3;
-                    editorCtx.skills[def.key] = val;
+                el.skillsEditorList.innerHTML = defs.map(def => {
+                    const val = editingContext.draftSkills[def.key];
                     sum += val;
-
                     let starsHtml = '';
                     for (let i = 1; i <= 5; i++) {
                         starsHtml += `
@@ -1782,15 +1832,10 @@
                                 class="star-btn ${i <= val ? 'filled' : ''}"
                                 data-skill-key="${def.key}"
                                 data-star-val="${i}"
-                                aria-label="${def.label} ${i} estrelas"
-                            >
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-                                </svg>
-                            </button>
+                                aria-label="${def.label}: ${i} estrela${i > 1 ? 's' : ''}"
+                            >${starIconSvg(18)}</button>
                         `;
                     }
-
                     return `
                         <div class="star-row">
                             <span class="star-row-label">${def.label}</span>
@@ -1799,399 +1844,406 @@
                     `;
                 }).join('');
 
-                avgEl.textContent = `★ ${(sum / defs.length).toFixed(1)}`;
+                el.sheetAvgBadge.textContent = `★ ${(sum / defs.length).toFixed(1)}`;
             }
 
-            function renderRoleSelector() {
-                document.querySelectorAll('#roleSelector .role-opt').forEach(btn => {
+            function updateRoleButtons() {
+                if (!editingContext) return;
+                el.roleSelector.querySelectorAll('.role-opt').forEach(btn => {
                     const role = btn.dataset.role;
-                    const active = role === editorCtx.prefRole;
+                    const active = role === editingContext.draftRole;
                     btn.classList.toggle('active', active);
-                    btn.classList.toggle('is-gk', role === 'GOL');
+                    btn.classList.toggle('is-gk', active && role === 'GOL');
                 });
             }
 
-            function openStarterEditor(idx) {
-                const slots = FORMATIONS[state.formation] || FORMATIONS['4-3-3'];
-                const slot = slots[idx];
-                const player = state.players[idx] || { name: '', number: idx + 1, skills: {} };
-                const isGk = idx === 0;
+            function openStarterEditor(index) {
+                const slot = (FORMATIONS[state.formation] || FORMATIONS['4-3-3'])[index];
+                const player = state.starters[index];
+                const isGk = index === 0;
 
-                editorCtx = {
-                    mode: 'starter',
-                    index: idx,
-                    reserveId: null,
-                    prefRole: slot.role,
-                    skills: Object.assign({}, ensurePlayerSkills(player, isGk))
+                editingContext = {
+                    type: 'starter',
+                    index,
+                    isGk,
+                    draftRole: slot.role,
+                    draftSkills: player ? normalizeSkills(player.skills, isGk) : createDefaultSkills(isGk, 3)
                 };
 
-                document.getElementById('sheetTitle').textContent = player.name ? player.name : 'Escalar Jogador';
-                document.getElementById('sheetSubtitle').textContent = `Titular • Posição ${slot.role}`;
-                document.getElementById('inputPlayerName').value = player.name || '';
-                document.getElementById('inputPlayerNumber').value = player.number || (idx + 1);
-                document.getElementById('reserveRoleGroup').style.display = 'none';
-                document.getElementById('btnSwapFromStarter').style.display = state.reserves.length > 0 ? 'block' : 'none';
-                document.getElementById('btnRemovePlayer').style.display = player.name ? 'inline-block' : 'none';
-                document.getElementById('btnRemovePlayer').textContent = 'Esvaziar';
+                el.sheetTitle.textContent = player ? 'Editar Titular' : 'Escalar Jogador';
+                el.sheetSubtitle.textContent = `${slot.role} — ${slot.label}`;
+                el.inputPlayerName.value = player ? player.name : '';
+                el.inputPlayerNumber.value = player ? (player.number || (index + 1)) : (index + 1);
+                el.reserveRoleGroup.style.display = 'none';
+                el.btnRemovePlayer.style.display = player ? 'block' : 'none';
+                el.btnRemovePlayer.textContent = 'Tirar do Campo';
+                el.btnSwapFromStarter.style.display = state.reserves.length > 0 ? 'block' : 'none';
 
-                renderEditorSkills();
-                showSheet('playerSheet');
+                renderSkillsEditor();
+                showSheet(el.playerSheet);
             }
 
-            function openReserveEditor(reserveId) {
-                const existing = reserveId ? state.reserves.find(r => r.id === reserveId) : null;
+            function openReserveEditor(index) {
+                const isNew = index === null || index === undefined;
+                const res = isNew ? null : state.reserves[index];
+                const prefRole = res ? res.prefRole : 'MEI';
+                const isGk = prefRole === 'GOL';
 
-                if (existing) {
-                    const isGk = existing.prefRole === 'GOL';
-                    editorCtx = {
-                        mode: 'reserve',
-                        index: -1,
-                        reserveId: existing.id,
-                        prefRole: existing.prefRole || 'MEI',
-                        skills: Object.assign({}, ensurePlayerSkills(existing, isGk))
-                    };
-                    document.getElementById('sheetTitle').textContent = existing.name;
-                    document.getElementById('sheetSubtitle').textContent = 'Editar Jogador Reserva';
-                    document.getElementById('inputPlayerName').value = existing.name;
-                    document.getElementById('inputPlayerNumber').value = existing.number || '';
-                    document.getElementById('btnRemovePlayer').style.display = 'inline-block';
-                    document.getElementById('btnRemovePlayer').textContent = 'Excluir';
-                } else {
-                    editorCtx = {
-                        mode: 'new-reserve',
-                        index: -1,
-                        reserveId: null,
-                        prefRole: 'MEI',
-                        skills: defaultSkills(false)
-                    };
-                    document.getElementById('sheetTitle').textContent = 'Novo Reserva';
-                    document.getElementById('sheetSubtitle').textContent = 'Adicionar ao banco de reservas';
-                    document.getElementById('inputPlayerName').value = '';
-                    document.getElementById('inputPlayerNumber').value = state.reserves.length + 12;
-                    document.getElementById('btnRemovePlayer').style.display = 'none';
-                }
+                editingContext = {
+                    type: isNew ? 'new-reserve' : 'reserve',
+                    index: isNew ? -1 : index,
+                    isGk,
+                    draftRole: prefRole,
+                    draftSkills: res ? normalizeSkills(res.skills, isGk) : createDefaultSkills(isGk, 3)
+                };
 
-                document.getElementById('reserveRoleGroup').style.display = 'flex';
-                document.getElementById('btnSwapFromStarter').style.display = 'none';
+                el.sheetTitle.textContent = isNew ? 'Novo Reserva' : 'Editar Reserva';
+                el.sheetSubtitle.textContent = 'Banco de Reservas';
+                el.inputPlayerName.value = res ? res.name : '';
+                el.inputPlayerNumber.value = res ? (res.number || 12) : (12 + state.reserves.length);
+                el.reserveRoleGroup.style.display = 'flex';
+                el.btnRemovePlayer.style.display = isNew ? 'none' : 'block';
+                el.btnRemovePlayer.textContent = 'Excluir Reserva';
+                el.btnSwapFromStarter.style.display = 'none';
 
-                renderRoleSelector();
-                renderEditorSkills();
-                showSheet('playerSheet');
+                updateRoleButtons();
+                renderSkillsEditor();
+                showSheet(el.playerSheet);
             }
 
-            function saveEditorPlayer() {
-                const name = document.getElementById('inputPlayerName').value.trim();
-                const numVal = parseInt(document.getElementById('inputPlayerNumber').value, 10);
-                const number = Number.isFinite(numVal) && numVal >= 1 && numVal <= 99 ? numVal : '';
-
+            function saveEditingPlayer() {
+                if (!editingContext) return;
+                const name = el.inputPlayerName.value.trim();
                 if (!name) {
+                    el.inputPlayerName.focus();
                     showToast('Digite o nome do jogador');
-                    document.getElementById('inputPlayerName').focus();
                     return;
                 }
 
-                if (editorCtx.mode === 'starter') {
-                    state.players[editorCtx.index] = {
+                const numRaw = parseInt(el.inputPlayerNumber.value, 10);
+                const number = (numRaw >= 1 && numRaw <= 99) ? numRaw : 10;
+
+                if (editingContext.type === 'starter') {
+                    const isGk = editingContext.index === 0;
+                    state.starters[editingContext.index] = {
                         name,
-                        number: number || (editorCtx.index + 1),
-                        skills: Object.assign({}, editorCtx.skills)
+                        number,
+                        isGk,
+                        skills: normalizeSkills(editingContext.draftSkills, isGk)
                     };
-                    showToast(`${name} atualizado no time!`);
-                } else if (editorCtx.mode === 'reserve') {
-                    const idx = state.reserves.findIndex(r => r.id === editorCtx.reserveId);
-                    if (idx !== -1) {
-                        state.reserves[idx] = {
-                            id: editorCtx.reserveId,
-                            name,
-                            number: number || 12,
-                            prefRole: editorCtx.prefRole,
-                            skills: Object.assign({}, editorCtx.skills)
-                        };
-                    }
-                    showToast(`${name} atualizado no banco!`);
-                } else {
+                    showToast(`${name} salvo no campo!`);
+                } else if (editingContext.type === 'new-reserve') {
+                    const prefRole = editingContext.draftRole || 'MEI';
+                    const isGk = prefRole === 'GOL';
                     state.reserves.push({
-                        id: 'res_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                        id: 'res-' + Date.now(),
                         name,
-                        number: number || (state.reserves.length + 12),
-                        prefRole: editorCtx.prefRole,
-                        skills: Object.assign({}, editorCtx.skills)
+                        number,
+                        prefRole,
+                        isGk,
+                        skills: normalizeSkills(editingContext.draftSkills, isGk)
                     });
                     showToast(`${name} adicionado aos reservas!`);
+                } else if (editingContext.type === 'reserve') {
+                    const prefRole = editingContext.draftRole || 'MEI';
+                    const isGk = prefRole === 'GOL';
+                    const existing = state.reserves[editingContext.index];
+                    state.reserves[editingContext.index] = {
+                        id: existing ? existing.id : ('res-' + Date.now()),
+                        name,
+                        number,
+                        prefRole,
+                        isGk,
+                        skills: normalizeSkills(editingContext.draftSkills, isGk)
+                    };
+                    showToast(`${name} atualizado!`);
                 }
 
-                hideSheet('playerSheet');
+                saveState(true);
                 renderAll();
-                saveState();
+                hideSheet(el.playerSheet);
             }
 
-            function removeEditorPlayer() {
-                if (editorCtx.mode === 'starter') {
-                    state.players[editorCtx.index] = {
-                        name: '',
-                        number: editorCtx.index + 1,
-                        skills: defaultSkills(editorCtx.index === 0)
-                    };
-                    showToast('Posição esvaziada');
-                } else if (editorCtx.mode === 'reserve') {
-                    state.reserves = state.reserves.filter(r => r.id !== editorCtx.reserveId);
+            function removeEditingPlayer() {
+                if (!editingContext) return;
+                if (editingContext.type === 'starter') {
+                    state.starters[editingContext.index] = null;
+                    showToast('Jogador removido do campo');
+                } else if (editingContext.type === 'reserve') {
+                    state.reserves.splice(editingContext.index, 1);
                     showToast('Reserva removido');
                 }
-                hideSheet('playerSheet');
+                saveState(true);
                 renderAll();
-                saveState();
+                hideSheet(el.playerSheet);
             }
 
             // =========================================================================
-            // SUBSTITUIÇÕES ENTRE TITULARES E RESERVAS
+            // SUBSTITUIÇÕES (TITULAR <-> RESERVA)
             // =========================================================================
-            function openSwapForReserve(reserveId) {
-                const reserve = state.reserves.find(r => r.id === reserveId);
-                if (!reserve) return;
+            function openSwapForStarter(starterIndex) {
+                const slot = (FORMATIONS[state.formation] || FORMATIONS['4-3-3'])[starterIndex];
+                const current = state.starters[starterIndex];
+                el.swapTitle.textContent = `Substituir ${slot.role}`;
+                el.swapSubtitle.textContent = current
+                    ? `Quem entra no lugar de ${current.name}?`
+                    : `Escolha um reserva para entrar como ${slot.label}`;
 
-                const slots = FORMATIONS[state.formation] || FORMATIONS['4-3-3'];
-                document.getElementById('swapTitle').textContent = `Escalar ${reserve.name}`;
-                document.getElementById('swapSubtitle').textContent = 'Escolha qual titular vai para o banco';
-
-                const listEl = document.getElementById('swapList');
-                listEl.innerHTML = slots.map((slot, idx) => {
-                    const starter = state.players[idx];
-                    const hasName = Boolean(starter && starter.name && starter.name.trim());
-                    const avg = hasName ? getPlayerAverage(starter, idx === 0).toFixed(1) : '—';
+                el.swapList.innerHTML = state.reserves.map((res, resIdx) => {
+                    const isGk = res.prefRole === 'GOL';
+                    const avg = calcPlayerAvg(res, isGk).toFixed(1);
                     return `
-                        <button type="button" class="swap-option" data-do-swap-starter="${idx}" data-do-swap-reserve="${escapeHtml(reserve.id)}">
+                        <button type="button" class="swap-option" data-do-swap-starter="${starterIndex}" data-do-swap-reserve="${resIdx}">
                             <div>
-                                <div style="font-weight:700;font-size:14px;">${hasName ? escapeHtml(starter.name) : 'Posição livre'}</div>
-                                <div style="font-size:11px;color:#94a3b8;">${slot.role} • Camisa ${hasName ? escapeHtml(starter.number || (idx + 1)) : '-'}</div>
+                                <div class="card-name">${escapeHtml(res.name)} <span style="color:#94a3b8;font-size:12px;">#${escapeHtml(res.number || '')}</span></div>
+                                <div class="card-sub"><span class="role-chip ${isGk ? 'is-gk' : ''}">${res.prefRole}</span></div>
                             </div>
-                            <span class="card-avg">★ ${avg}</span>
+                            <div class="card-avg">${starIconSvg(12)} ${avg}</div>
                         </button>
                     `;
                 }).join('');
 
-                showSheet('swapSheet');
+                hideSheet(el.playerSheet);
+                showSheet(el.swapSheet);
             }
 
-            function openSwapForStarter(starterIdx) {
+            function openSwapForReserve(reserveIndex) {
+                const res = state.reserves[reserveIndex];
+                if (!res) return;
                 const slots = FORMATIONS[state.formation] || FORMATIONS['4-3-3'];
-                const slot = slots[starterIdx];
-                const starter = state.players[starterIdx];
 
-                document.getElementById('swapTitle').textContent = `Substituir ${starter.name || slot.role}`;
-                document.getElementById('swapSubtitle').textContent = 'Escolha quem entra do banco';
+                el.swapTitle.textContent = `Escalar ${res.name}`;
+                el.swapSubtitle.textContent = 'Toque na posição do campo onde ele vai entrar';
 
-                const listEl = document.getElementById('swapList');
-                listEl.innerHTML = state.reserves.map(r => {
-                    const isGk = r.prefRole === 'GOL';
-                    const avg = getPlayerAverage(r, isGk).toFixed(1);
+                el.swapList.innerHTML = slots.map((slot, sIdx) => {
+                    const starter = state.starters[sIdx];
+                    const isGk = sIdx === 0;
                     return `
-                        <button type="button" class="swap-option" data-do-swap-starter="${starterIdx}" data-do-swap-reserve="${escapeHtml(r.id)}">
+                        <button type="button" class="swap-option" data-do-swap-starter="${sIdx}" data-do-swap-reserve="${reserveIndex}">
                             <div>
-                                <div style="font-weight:700;font-size:14px;">${escapeHtml(r.name)}</div>
-                                <div style="font-size:11px;color:#94a3b8;">${escapeHtml(r.prefRole || 'MEI')} • Camisa ${escapeHtml(r.number || '-')}</div>
+                                <div class="card-name">
+                                    <span class="role-chip ${isGk ? 'is-gk' : ''}" style="margin-right:6px;">${slot.role}</span>
+                                    ${starter ? escapeHtml(starter.name) : 'Posição Vazia'}
+                                </div>
+                                <div class="card-sub">${slot.label}</div>
                             </div>
-                            <span class="card-avg">★ ${avg}</span>
+                            <span style="font-size:11px;font-weight:700;color:#34d399;">Entrar</span>
                         </button>
                     `;
                 }).join('');
 
-                showSheet('swapSheet');
+                showSheet(el.swapSheet);
             }
 
-            function executeSwap(starterIdx, reserveId) {
-                const resIdx = state.reserves.findIndex(r => r.id === reserveId);
-                if (resIdx === -1) return;
-
-                const incoming = state.reserves[resIdx];
-                const outgoing = state.players[starterIdx];
+            function performSwap(starterIndex, reserveIndex) {
+                const res = state.reserves[reserveIndex];
+                if (!res) return;
+                const outgoingStarter = state.starters[starterIndex];
+                const targetIsGk = starterIndex === 0;
                 const slots = FORMATIONS[state.formation] || FORMATIONS['4-3-3'];
-                const slotRole = slots[starterIdx].role;
 
-                const newStarter = {
-                    name: incoming.name,
-                    number: incoming.number || (starterIdx + 1),
-                    skills: Object.assign({}, incoming.skills)
+                // Reserva entra no campo
+                state.starters[starterIndex] = {
+                    name: res.name,
+                    number: res.number,
+                    isGk: targetIsGk,
+                    skills: normalizeSkills(res.skills, targetIsGk)
                 };
-                ensurePlayerSkills(newStarter, starterIdx === 0);
-                state.players[starterIdx] = newStarter;
 
-                if (outgoing && outgoing.name && outgoing.name.trim()) {
-                    const outRole = starterIdx === 0 ? 'GOL' : (slotRole.includes('ZAG') || slotRole === 'LD' || slotRole === 'LE' ? 'DEF' : (slotRole === 'ATA' || slotRole === 'PD' || slotRole === 'PE' ? 'ATA' : 'MEI'));
-                    const movedToBench = {
-                        id: incoming.id,
-                        name: outgoing.name,
-                        number: outgoing.number || (starterIdx + 1),
+                // Se havia titular, vai para o banco no lugar do reserva
+                if (outgoingStarter && outgoingStarter.name) {
+                    const outRole = starterIndex === 0
+                        ? 'GOL'
+                        : (['ZAG', 'LE', 'LD', 'ALA'].includes(slots[starterIndex].role)
+                            ? 'DEF'
+                            : (['ATA', 'PE', 'PD'].includes(slots[starterIndex].role) ? 'ATA' : 'MEI'));
+                    state.reserves[reserveIndex] = {
+                        id: 'res-' + Date.now(),
+                        name: outgoingStarter.name,
+                        number: outgoingStarter.number,
                         prefRole: outRole,
-                        skills: Object.assign({}, outgoing.skills)
+                        isGk: outRole === 'GOL',
+                        skills: normalizeSkills(outgoingStarter.skills, outRole === 'GOL')
                     };
-                    ensurePlayerSkills(movedToBench, outRole === 'GOL');
-                    state.reserves[resIdx] = movedToBench;
+                    showToast(`${res.name} entrou no lugar de ${outgoingStarter.name}`);
                 } else {
-                    state.reserves.splice(resIdx, 1);
+                    state.reserves.splice(reserveIndex, 1);
+                    showToast(`${res.name} escalado como titular!`);
                 }
 
-                hideSheet('swapSheet');
-                hideSheet('playerSheet');
+                saveState(true);
                 renderAll();
-                saveState();
-                showToast(`${incoming.name} entrou em campo!`);
+                hideSheet(el.swapSheet);
             }
 
             function openConfirm(title, desc, onConfirm) {
-                document.getElementById('confirmTitle').textContent = title;
-                document.getElementById('confirmDesc').textContent = desc;
-                pendingConfirmFn = onConfirm;
-                showSheet('confirmSheet');
+                el.confirmTitle.textContent = title;
+                el.confirmDesc.textContent = desc;
+                confirmCallback = onConfirm;
+                showSheet(el.confirmSheet);
             }
 
             // =========================================================================
             // EVENTOS
             // =========================================================================
-            document.getElementById('teamNameInput').addEventListener('input', (e) => {
-                state.teamName = e.target.value;
-                saveState();
+            // Nome do time
+            el.teamNameInput.addEventListener('input', () => {
+                state.teamName = el.teamNameInput.value || 'Meu Time FC';
+                saveState(true);
             });
 
-            document.getElementById('formationBar').addEventListener('click', (e) => {
+            // Troca de formação
+            el.formationBar.addEventListener('click', (e) => {
                 const btn = e.target.closest('.formation-btn');
                 if (!btn) return;
                 const form = btn.dataset.formation;
-                if (FORMATIONS[form]) {
+                if (FORMATIONS[form] && state.formation !== form) {
                     state.formation = form;
+                    saveState(true);
                     renderAll();
-                    saveState();
-                    showToast(`Formação ${form} aplicada`);
+                    showToast(`Formação alterada para ${form}`);
                 }
             });
 
+            // Navegação inferior (3 abas)
             document.querySelectorAll('.nav-item').forEach(btn => {
                 btn.addEventListener('click', () => {
                     const tab = btn.dataset.tab;
                     document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b === btn));
-                    document.querySelectorAll('.tab-view').forEach(v => v.classList.toggle('active', v.id === 'view-' + tab));
+                    document.querySelectorAll('.tab-view').forEach(v => v.classList.toggle('active', v.id === `view-${tab}`));
                 });
             });
 
-            // Cliques no campo e no elenco (delegação)
-            document.getElementById('pitchPlayers').addEventListener('click', (e) => {
-                const node = e.target.closest('[data-starter-idx]');
-                if (node) openStarterEditor(Number(node.dataset.starterIdx));
+            // Clique em titular no campo ou na lista de elenco
+            el.pitchPlayers.addEventListener('click', (e) => {
+                const node = e.target.closest('[data-starter-index]');
+                if (!node) return;
+                openStarterEditor(Number(node.dataset.starterIndex));
             });
 
-            document.getElementById('squadStartersList').addEventListener('click', (e) => {
-                const card = e.target.closest('[data-starter-idx]');
-                if (card) openStarterEditor(Number(card.dataset.starterIdx));
+            el.squadStartersList.addEventListener('click', (e) => {
+                const card = e.target.closest('[data-starter-index]');
+                if (!card) return;
+                openStarterEditor(Number(card.dataset.starterIndex));
             });
 
-            document.getElementById('squadReservesList').addEventListener('click', (e) => {
-                const card = e.target.closest('[data-edit-reserve]');
-                if (card) openReserveEditor(card.dataset.editReserve);
-            });
+            // Reservas (adicionar, editar, escalar)
+            el.btnAddReserve.addEventListener('click', () => openReserveEditor(null));
 
-            document.getElementById('reservesList').addEventListener('click', (e) => {
-                const swapBtn = e.target.closest('[data-swap-reserve]');
-                if (swapBtn) {
-                    openSwapForReserve(swapBtn.dataset.swapReserve);
+            el.reservesList.addEventListener('click', (e) => {
+                const escBtn = e.target.closest('[data-escalar-reserve]');
+                if (escBtn) {
+                    openSwapForReserve(Number(escBtn.dataset.escalarReserve));
                     return;
                 }
                 const editBtn = e.target.closest('[data-edit-reserve]');
                 if (editBtn) {
-                    openReserveEditor(editBtn.dataset.editReserve);
+                    openReserveEditor(Number(editBtn.dataset.editReserve));
                 }
             });
 
-            document.getElementById('btnAddReserve').addEventListener('click', () => {
-                openReserveEditor(null);
+            el.squadReservesList.addEventListener('click', (e) => {
+                const card = e.target.closest('[data-edit-reserve]');
+                if (!card) return;
+                openReserveEditor(Number(card.dataset.editReserve));
             });
 
-            document.getElementById('roleSelector').addEventListener('click', (e) => {
+            // Seletor de posição do reserva (alterna métricas de goleiro)
+            el.roleSelector.addEventListener('click', (e) => {
                 const btn = e.target.closest('.role-opt');
-                if (!btn) return;
-                editorCtx.prefRole = btn.dataset.role;
-                renderRoleSelector();
-                renderEditorSkills();
+                if (!btn || !editingContext) return;
+                const newRole = btn.dataset.role;
+                const newIsGk = newRole === 'GOL';
+                editingContext.draftRole = newRole;
+                if (editingContext.isGk !== newIsGk) {
+                    editingContext.isGk = newIsGk;
+                    editingContext.draftSkills = createDefaultSkills(newIsGk, 3);
+                }
+                updateRoleButtons();
+                renderSkillsEditor();
             });
 
-            document.getElementById('skillsEditorList').addEventListener('click', (e) => {
+            // Clique nas estrelas (1 a 5)
+            el.skillsEditorList.addEventListener('click', (e) => {
                 const btn = e.target.closest('.star-btn');
-                if (!btn) return;
+                if (!btn || !editingContext) return;
                 const key = btn.dataset.skillKey;
                 const val = Number(btn.dataset.starVal);
-                editorCtx.skills[key] = val;
-                renderEditorSkills();
-            });
-
-            document.getElementById('btnSavePlayer').addEventListener('click', saveEditorPlayer);
-            document.getElementById('btnRemovePlayer').addEventListener('click', removeEditorPlayer);
-
-            document.getElementById('btnSwapFromStarter').addEventListener('click', () => {
-                if (editorCtx.mode === 'starter') {
-                    openSwapForStarter(editorCtx.index);
+                if (key && val >= 1 && val <= 5) {
+                    editingContext.draftSkills[key] = val;
+                    renderSkillsEditor();
                 }
             });
 
-            document.getElementById('swapList').addEventListener('click', (e) => {
-                const btn = e.target.closest('[data-do-swap-starter]');
-                if (!btn) return;
-                executeSwap(Number(btn.dataset.doSwapStarter), btn.dataset.doSwapReserve);
+            // Botões do editor de jogador
+            el.btnSavePlayer.addEventListener('click', saveEditingPlayer);
+            el.btnRemovePlayer.addEventListener('click', removeEditingPlayer);
+            el.btnSwapFromStarter.addEventListener('click', () => {
+                if (editingContext && editingContext.type === 'starter') {
+                    openSwapForStarter(editingContext.index);
+                }
             });
 
-            document.getElementById('btnResetDefault').addEventListener('click', () => {
+            // Executar substituição no Swap Sheet
+            el.swapList.addEventListener('click', (e) => {
+                const opt = e.target.closest('[data-do-swap-starter]');
+                if (!opt) return;
+                performSwap(Number(opt.dataset.doSwapStarter), Number(opt.dataset.doSwapReserve));
+            });
+
+            // Restaurar elenco padrão / Limpar tudo
+            el.btnResetDefault.addEventListener('click', () => {
                 openConfirm(
                     'Restaurar Elenco Padrão',
-                    'Isso vai repor os 11 titulares e 5 reservas iniciais.',
+                    'Isso vai substituir o time atual pelos 11 titulares e 5 reservas de exemplo.',
                     () => {
-                        state = createDefaultState();
+                        state = getDefaultState();
+                        saveState(true);
                         renderAll();
-                        saveState();
-                        showToast('Elenco padrão restaurado!');
+                        showToast('Elenco padrão restaurado');
                     }
                 );
             });
 
-            document.getElementById('btnClearAll').addEventListener('click', () => {
+            el.btnClearAll.addEventListener('click', () => {
                 openConfirm(
                     'Limpar Toda a Escalação',
-                    'Todos os titulares e reservas serão apagados.',
+                    'Todos os titulares e reservas serão removidos.',
                     () => {
-                        state.players = Array.from({ length: 11 }, (_, i) => ({
-                            name: '',
-                            number: i + 1,
-                            skills: defaultSkills(i === 0)
-                        }));
+                        state.starters = Array(11).fill(null);
                         state.reserves = [];
+                        saveState(true);
                         renderAll();
-                        saveState();
-                        showToast('Escalação limpa!');
+                        showToast('Escalação limpa');
                     }
                 );
             });
 
-            document.getElementById('btnConfirmAction').addEventListener('click', () => {
-                hideSheet('confirmSheet');
-                if (typeof pendingConfirmFn === 'function') {
-                    pendingConfirmFn();
-                    pendingConfirmFn = null;
-                }
+            el.btnConfirmAction.addEventListener('click', () => {
+                if (typeof confirmCallback === 'function') confirmCallback();
+                confirmCallback = null;
+                hideSheet(el.confirmSheet);
             });
 
-            // Fechar Bottom Sheets pelo botão X ou clicando fora
+            // Fechar sheets pelo botão X ou clique no fundo escuro
             document.querySelectorAll('[data-close]').forEach(btn => {
-                btn.addEventListener('click', () => hideSheet(btn.dataset.close));
-            });
-
-            document.querySelectorAll('.sheet-backdrop').forEach(backdrop => {
-                backdrop.addEventListener('click', (e) => {
-                    if (e.target === backdrop) {
-                        hideSheet(backdrop.id);
-                    }
+                btn.addEventListener('click', () => {
+                    const target = document.getElementById(btn.dataset.close);
+                    if (target) hideSheet(target);
                 });
             });
 
-            // Inicialização
-            loadLocalState();
+            [el.playerSheet, el.swapSheet, el.confirmSheet].forEach(sheet => {
+                sheet.addEventListener('click', (e) => {
+                    if (e.target === sheet) hideSheet(sheet);
+                });
+            });
+
+            // =========================================================================
+            // INICIALIZAÇÃO
+            // =========================================================================
             renderAll();
-            initOnlineSync();
+            initCloudSync();
         })();
     </script>
 </body>
