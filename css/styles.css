@@ -2,11 +2,11 @@
    RESET & VARIÁVEIS (100% CSS PURO — OFFLINE & GITHUB PAGES)
    ===================================================================== */
 :root {
-    --bg-app: #090d16;
-    --bg-surface: #111827;
-    --bg-card: #1a2335;
-    --bg-input: #0f172a;
-    --border-subtle: #263248;
+    --bg-app: #080d18;
+    --bg-surface: #11192b;
+    --bg-card: #182338;
+    --bg-input: #0c1424;
+    --border-subtle: #283652;
     --text-main: #f8fafc;
     --text-muted: #94a3b8;
     --accent: #10b981;
@@ -33,18 +33,21 @@
     -webkit-tap-highlight-color: transparent;
 }
 
-html, body {
+html,
+body {
     height: 100%;
     width: 100%;
     overflow: hidden;
-    background-color: #05080f;
+    background: radial-gradient(circle at 50% 0%, #132238 0%, #070b14 55%, #04060b 100%);
     color: var(--text-main);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     font-size: 14px;
     line-height: 1.4;
 }
 
-button, input, select {
+button,
+input,
+select {
     font-family: inherit;
     color: inherit;
     outline: none;
@@ -67,10 +70,14 @@ button {
     margin: 0 auto;
     display: flex;
     flex-direction: column;
-    background: var(--bg-app);
+    background:
+        radial-gradient(ellipse at 50% -10%, rgba(16, 185, 129, 0.14) 0%, transparent 55%),
+        linear-gradient(180deg, #0c1424 0%, #080d18 55%, #060a13 100%);
+    border-left: 1px solid rgba(148, 163, 184, 0.08);
+    border-right: 1px solid rgba(148, 163, 184, 0.08);
     position: relative;
     overflow: hidden;
-    box-shadow: 0 0 40px rgba(0, 0, 0, 0.65);
+    box-shadow: 0 0 50px rgba(0, 0, 0, 0.78);
 }
 
 /* =====================================================================
@@ -79,8 +86,8 @@ button {
 .app-header {
     flex-shrink: 0;
     padding: 10px 14px 10px;
-    background: linear-gradient(180deg, #111827 0%, #0d1422 100%);
-    border-bottom: 1px solid var(--border-subtle);
+    background: linear-gradient(180deg, rgba(19, 30, 50, 0.96) 0%, rgba(12, 20, 36, 0.96) 100%);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
     z-index: 10;
 }
 
@@ -337,44 +344,46 @@ button {
     width: 100%;
     border-radius: 18px;
     overflow: hidden;
-    border: 2px solid rgba(255, 255, 255, 0.22);
-    background: repeating-linear-gradient(
-        180deg,
-        #166534 0%,
-        #166534 10%,
-        #14532d 10%,
-        #14532d 20%
-    );
-    box-shadow: inset 0 0 42px rgba(0, 0, 0, 0.48);
+    border: 2px solid rgba(255, 255, 255, 0.24);
+    background:
+        radial-gradient(ellipse at 50% 45%, rgba(52, 211, 153, 0.14) 0%, rgba(0, 0, 0, 0.24) 100%),
+        repeating-linear-gradient(180deg,
+            #19733b 0%,
+            #19733b 10%,
+            #145c2f 10%,
+            #145c2f 20%);
+    box-shadow: inset 0 0 46px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(0, 0, 0, 0.35);
     transition: background 0.25s ease, border-color 0.25s ease;
 }
 
 .pitch[data-surface="society"] {
-    background: repeating-linear-gradient(
-        180deg,
-        #15803d 0%,
-        #15803d 12.5%,
-        #166534 12.5%,
-        #166534 25%
-    );
+    background:
+        radial-gradient(ellipse at 50% 45%, rgba(74, 222, 128, 0.16) 0%, rgba(0, 0, 0, 0.22) 100%),
+        repeating-linear-gradient(180deg,
+            #188c44 0%,
+            #188c44 12.5%,
+            #157539 12.5%,
+            #157539 25%);
 }
 
 .pitch[data-surface="futsal-blue"] {
-    border: 8px solid #0f2547;
-    background: linear-gradient(180deg, #1d4ed8 0%, #1e40af 50%, #1d4ed8 100%);
-    box-shadow: inset 0 0 32px rgba(2, 6, 23, 0.55);
+    border: 8px solid #0c1f3f;
+    background:
+        radial-gradient(ellipse at 50% 45%, rgba(96, 165, 250, 0.22) 0%, rgba(15, 23, 42, 0.25) 100%),
+        linear-gradient(180deg, #2563eb 0%, #1d4ed8 50%, #2563eb 100%);
+    box-shadow: inset 0 0 36px rgba(2, 6, 23, 0.55), 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
 .pitch[data-surface="futsal-wood"] {
     border: 8px solid #451a03;
-    background: repeating-linear-gradient(
-        90deg,
-        #c26a27 0%,
-        #c26a27 8%,
-        #b45f20 8%,
-        #b45f20 16%
-    );
-    box-shadow: inset 0 0 36px rgba(40, 14, 2, 0.45);
+    background:
+        radial-gradient(ellipse at 50% 45%, rgba(251, 191, 36, 0.16) 0%, rgba(28, 10, 2, 0.25) 100%),
+        repeating-linear-gradient(90deg,
+            #cf742c 0%,
+            #cf742c 8%,
+            #ba6422 8%,
+            #ba6422 16%);
+    box-shadow: inset 0 0 38px rgba(40, 14, 2, 0.45), 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
 .pitch[data-surface="futsal-blue"] .pitch-line,
@@ -1075,8 +1084,8 @@ button {
     flex-shrink: 0;
     display: grid;
     grid-template-columns: repeat(5, 1fr);
-    background: #0d1422;
-    border-top: 1px solid var(--border-subtle);
+    background: linear-gradient(180deg, rgba(14, 22, 38, 0.96) 0%, rgba(9, 14, 26, 0.98) 100%);
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
     z-index: 10;
 }
