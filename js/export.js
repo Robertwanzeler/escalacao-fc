@@ -1,5 +1,16 @@
 import { JERSEY_THEMES, TEAM_CRESTS } from './config.js';
-import { calcPlayerAvg, calcTeamAvg, getActiveModality, getActiveSlots, getSlotPosition, resolvePitchSurface } from './state.js';
+import {
+    calcPlayerAvg,
+    calcTeamAvg,
+    getActiveModality,
+    getActiveSlots,
+    getPlayerSkills,
+    getPlayerStats,
+    getSkillDefs,
+    getSlotPosition,
+    normalizePositions,
+    resolvePitchSurface
+} from './state.js';
 
 // =========================================================================
 // EXPORTAÇÃO DA ESCALAÇÃO COMO IMAGEM PNG PRO (1080x1440 — 100% OFFLINE)
@@ -478,6 +489,253 @@ export async function exportLineupPng(state) {
                 files: [file],
                 title: `${state.teamName} (${state.formation})`
             });
+            return { shared: true, fileName };
+        } catch (err) {
+            if (err && err.name === 'AbortError') return { cancelled: true };
+        }
+    }
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return { downloaded: true, fileName };
+}
+
+// =========================================================================
+// EXPORTAÇÃO DA CARTA DO JOGADOR (ESTILO FIFA 720x1040)
+// =========================================================================
+export async function exportPlayerCardPng({ player, isGk, slotRole, state }) {
+    if (!player || !player.name) throw new Error('Jogador inválido');
+
+    const W = 720;
+    const H = 1040;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    const avg = calcPlayerAvg(player, isGk);
+    const theme = JERSEY_THEMES[state?.jerseyTheme] || JERSEY_THEMES.emerald;
+    const crest = TEAM_CRESTS[state?.teamCrest] || TEAM_CRESTS.shield;
+    const defs = getSkillDefs(isGk);
+    const skills = getPlayerSkills(player, isGk);
+    const positions = normalizePositions(player.positions, isGk, slotRole || 'MEI');
+    const stats = getPlayerStats(state, player.name);
+
+    // Paleta por nível (Ouro >= 4.0, Esmeralda >= 3.0, Prata < 3.0)
+    let tierBg1 = '#1f2937';
+    let tierBg2 = '#0f172a';
+    let tierBorder = '#94a3b8';
+    let tierAccent = '#e2e8f0';
+    if (avg >= 4.0) {
+        tierBg1 = '#422006';
+        tierBg2 = '#0c0a09';
+        tierBorder = '#fbbf24';
+        tierAccent = '#fde68a';
+    } else if (avg >= 3.0) {
+        tierBg1 = '#064e3b';
+        tierBg2 = '#061210';
+        tierBorder = '#10b981';
+        tierAccent = '#6ee7b7';
+    }
+
+    // 1. Fundo externo e moldura da carta
+    ctx.fillStyle = '#05080f';
+    ctx.fillRect(0, 0, W, H);
+
+    roundRect(ctx, 28, 28, W - 56, H - 56, 44);
+    const cardGrad = ctx.createLinearGradient(0, 28, W, H - 28);
+    cardGrad.addColorStop(0, tierBg1);
+    cardGrad.addColorStop(0.55, '#0f172a');
+    cardGrad.addColorStop(1, tierBg2);
+    ctx.fillStyle = cardGrad;
+    ctx.fill();
+
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = tierBorder;
+    ctx.stroke();
+
+    // Brilho superior
+    const rad = ctx.createRadialGradient(W * 0.55, 180, 20, W * 0.55, 180, 340);
+    rad.addColorStop(0, avg >= 4.0 ? 'rgba(251, 191, 36, 0.25)' : 'rgba(16, 185, 129, 0.22)');
+    rad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rad;
+    ctx.fillRect(34, 34, W - 68, 440);
+
+    // 2. Coluna esquerda do topo (Nota, Posições, Camisa, Escudo)
+    ctx.fillStyle = tierAccent;
+    ctx.font = '900 84px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(avg.toFixed(1), 150, 145);
+
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = '800 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('★ OVERALL', 150, 205);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '800 28px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText(positions.slice(0, 3).join(' • '), 150, 255);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '800 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText(`#${player.number || 10}  ${crest.symbol}`, 150, 300);
+
+    // 3. Avatar / Foto ou Camisa à direita
+    const avX = 460;
+    const avY = 215;
+    if (player.photo) {
+        try {
+            const img = await new Promise((resolve, reject) => {
+                const el = new Image();
+                el.onload = () => resolve(el);
+                el.onerror = reject;
+                el.src = player.photo;
+            });
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(avX, avY, 126, 0, Math.PI * 2);
+            ctx.closePath();
+            ctx.clip();
+            ctx.drawImage(img, avX - 126, avY - 126, 252, 252);
+            ctx.restore();
+
+            ctx.beginPath();
+            ctx.arc(avX, avY, 126, 0, Math.PI * 2);
+            ctx.lineWidth = 6;
+            ctx.strokeStyle = tierBorder;
+            ctx.stroke();
+        } catch {
+            drawCanvasJersey(ctx, avX, avY, { theme, isGk, number: player.number || 10 });
+        }
+    } else {
+        ctx.save();
+        ctx.translate(avX, avY);
+        ctx.scale(2.1, 2.1);
+        drawCanvasJersey(ctx, 0, 0, { theme, isGk, number: player.number || 10 });
+        ctx.restore();
+    }
+
+    // 4. Nome, Pé Dominante e Bio
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '900 48px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(player.name.toUpperCase().slice(0, 18), W / 2, 412);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    const subLine = `${player.foot || 'Destro'}${player.bio ? `  •  ${player.bio}` : ''}`;
+    ctx.fillText(subLine.slice(0, 44), W / 2, 456);
+
+    // Linha divisória
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(80, 488);
+    ctx.lineTo(W - 80, 488);
+    ctx.stroke();
+
+    // 5. Radar Hexagonal das 6 habilidades
+    const rcx = W / 2;
+    const rcy = 672;
+    const rMax = 128;
+
+    for (let ring = 1; ring <= 5; ring++) {
+        const rr = (rMax * ring) / 5;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+            const ang = -Math.PI / 2 + (i * Math.PI * 2) / 6;
+            const px = rcx + rr * Math.cos(ang);
+            const py = rcy + rr * Math.sin(ang);
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.strokeStyle = ring === 5 ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.1)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+    }
+
+    // Eixos e polígono de notas
+    ctx.beginPath();
+    defs.forEach((def, i) => {
+        const val = skills[def.key] || 3;
+        const rr = (rMax * val) / 5;
+        const ang = -Math.PI / 2 + (i * Math.PI * 2) / 6;
+        const px = rcx + rr * Math.cos(ang);
+        const py = rcy + rr * Math.sin(ang);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+    ctx.fillStyle = avg >= 4.0 ? 'rgba(251, 191, 36, 0.34)' : 'rgba(16, 185, 129, 0.34)';
+    ctx.fill();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = tierBorder;
+    ctx.stroke();
+
+    // Rótulos do radar
+    defs.forEach((def, i) => {
+        const ang = -Math.PI / 2 + (i * Math.PI * 2) / 6;
+        const lx = rcx + (rMax + 48) * Math.cos(ang);
+        const ly = rcy + (rMax + 34) * Math.sin(ang);
+        const val = skills[def.key] || 3;
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '700 19px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${def.label.slice(0, 10)} (${val})`, lx, ly);
+    });
+
+    // 6. Estatísticas da Pelada
+    roundRect(ctx, 64, 868, W - 128, 96, 20);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.stroke();
+
+    const statCols = [
+        { label: 'GOLS', val: stats.goals },
+        { label: 'ASSISTS', val: stats.assists },
+        { label: 'JOGOS', val: stats.games },
+        { label: 'MVP PTS', val: stats.mvp }
+    ];
+    statCols.forEach((col, i) => {
+        const sx = 64 + ((W - 128) / 4) * (i + 0.5);
+        ctx.fillStyle = i === 3 ? '#fbbf24' : '#f8fafc';
+        ctx.font = '900 32px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(col.val), sx, 902);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '700 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(col.label, sx, 938);
+    });
+
+    // Rodapé
+    ctx.fillStyle = '#64748b';
+    ctx.font = '700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText(`${state?.teamName || 'Escalação FC'} • ESCALAÇÃO FC`, W / 2, H - 52);
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('Falha ao gerar carta PNG');
+
+    const slug = player.name
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'jogador';
+    const fileName = `carta-${slug}.png`;
+    const file = new File([blob], fileName, { type: 'image/png' });
+
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+            await navigator.share({ files: [file], title: `Carta de ${player.name}` });
             return { shared: true, fileName };
         } catch (err) {
             if (err && err.name === 'AbortError') return { cancelled: true };

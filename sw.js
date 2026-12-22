@@ -1,10 +1,11 @@
-const CACHE_NAME = 'escalacao-fc-v12';
+const CACHE_NAME = 'escalacao-fc-v13';
 const ASSETS = [
     './',
     './index.html',
     './css/styles.css',
     './js/config.js',
     './js/state.js',
+    './js/profile.js',
     './js/firebase.js',
     './js/draw.js',
     './js/match.js',

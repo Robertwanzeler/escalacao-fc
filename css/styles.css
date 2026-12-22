@@ -1604,6 +1604,201 @@ button {
     white-space: nowrap;
 }
 
+/* =====================================================================
+   PERFIL DO JOGADOR (CARTA FIFA) & PERFIL DO TÉCNICO
+   ===================================================================== */
+.profile-avatar-btn {
+    overflow: hidden;
+    padding: 0;
+}
+
+.profile-avatar-btn img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.photo-upload-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+}
+
+.photo-preview-circle {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--bg-input);
+    border: 2px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.photo-preview-circle img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.foot-selector {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+}
+
+.fifa-card {
+    border-radius: 20px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    border: 2px solid #94a3b8;
+    background: linear-gradient(155deg, #1f2937 0%, #0f172a 60%, #090d16 100%);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+}
+
+.fifa-card.tier-gold {
+    border-color: #fbbf24;
+    background: linear-gradient(155deg, #422006 0%, #111827 58%, #090d16 100%);
+}
+
+.fifa-card.tier-emerald {
+    border-color: #10b981;
+    background: linear-gradient(155deg, #064e3b 0%, #111827 58%, #090d16 100%);
+}
+
+.fifa-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.fifa-ovr-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 86px;
+}
+
+.fifa-ovr-val {
+    font-size: 38px;
+    font-weight: 900;
+    line-height: 1;
+    color: #fde68a;
+}
+
+.fifa-ovr-pos {
+    font-size: 12px;
+    font-weight: 800;
+    color: #f8fafc;
+    margin-top: 4px;
+    text-align: center;
+}
+
+.fifa-ovr-meta {
+    font-size: 11px;
+    font-weight: 700;
+    color: #94a3b8;
+    margin-top: 2px;
+}
+
+.fifa-avatar-box {
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    border: 3px solid rgba(255, 255, 255, 0.28);
+    background: rgba(15, 23, 42, 0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.fifa-avatar-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.fifa-name-block {
+    text-align: center;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    padding-bottom: 8px;
+}
+
+.fifa-player-name {
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.fifa-player-sub {
+    font-size: 11px;
+    color: #cbd5e1;
+    margin-top: 2px;
+}
+
+.fifa-radar-wrap {
+    display: flex;
+    justify-content: center;
+    padding: 2px 0;
+}
+
+.fifa-stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 8px 6px;
+    text-align: center;
+}
+
+.fifa-stat-val {
+    font-size: 16px;
+    font-weight: 900;
+    color: #f8fafc;
+}
+
+.fifa-stat-lbl {
+    font-size: 9px;
+    font-weight: 700;
+    color: #94a3b8;
+}
+
+.auth-status-box {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.saved-room-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 9px 10px;
+}
+
 /* Toast de aviso */
 .toast {
     position: fixed;

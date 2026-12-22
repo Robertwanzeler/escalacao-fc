@@ -107,18 +107,24 @@ export function normalizePositions(positions, fallbackIsGk = false, fallbackRole
     return validLine.includes(mapped) ? [mapped] : ['MEI'];
 }
 
-function makePlayerRecord({ name, number, isGk, isCaptain = false, positions, fallbackRole = 'MEI', skillsOutfield, skillsGk, skills }) {
+function makePlayerRecord({ name, number, isGk, isCaptain = false, positions, fallbackRole = 'MEI', photo = '', foot = 'Destro', bio = '', skillsOutfield, skillsGk, skills }) {
     const out = normalizeSkills(skillsOutfield || (!isGk ? skills : null), false);
     const gk = normalizeSkills(skillsGk || (isGk ? skills : null), true);
     const temp = { name, isGk: Boolean(isGk), positions, skillsOutfield: out, skillsGk: gk };
     const naturalGk = isNaturalGoalkeeper(temp);
     const finalPositions = normalizePositions(positions, naturalGk, fallbackRole);
+    const cleanPhoto = typeof photo === 'string' && photo.startsWith('data:image/') && photo.length <= 46000 ? photo : '';
+    const cleanFoot = ['Destro', 'Canhoto', 'Ambidestro'].includes(foot) ? foot : 'Destro';
+    const cleanBio = typeof bio === 'string' ? bio.trim().slice(0, 60) : '';
     return {
         name: String(name).slice(0, 24),
         number: number ? Number(number) : 10,
         isGk: Boolean(isGk),
         isCaptain: Boolean(isCaptain),
         positions: finalPositions,
+        photo: cleanPhoto,
+        foot: cleanFoot,
+        bio: cleanBio,
         skillsOutfield: out,
         skillsGk: gk
     };
@@ -199,6 +205,9 @@ export function sanitizeState(raw) {
             isCaptain: p.isCaptain,
             positions: p.positions,
             fallbackRole: rawSlots[idx]?.role || 'MEI',
+            photo: p.photo,
+            foot: p.foot,
+            bio: p.bio,
             skillsOutfield: p.skillsOutfield,
             skillsGk: p.skillsGk,
             skills: p.skills
@@ -226,6 +235,9 @@ export function sanitizeState(raw) {
                 isCaptain: false,
                 positions: r.positions,
                 fallbackRole: prefRole,
+                photo: r.photo,
+                foot: r.foot,
+                bio: r.bio,
                 skillsOutfield: r.skillsOutfield,
                 skillsGk: r.skillsGk,
                 skills: r.skills
@@ -352,6 +364,49 @@ export function getSortedRanking(state, sortBy = 'mvp') {
         if (b.mvp !== a.mvp) return b.mvp - a.mvp;
         return a.name.localeCompare(b.name, 'pt-BR');
     });
+}
+
+export function getPlayerStats(state, playerName) {
+    if (!state?.stats || !playerName) return { goals: 0, assists: 0, games: 0, mvp: 0 };
+    const key = String(playerName).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-');
+    const item = state.stats[key];
+    if (!item) return { goals: 0, assists: 0, games: 0, mvp: 0 };
+    const goals = item.goals || 0;
+    const assists = item.assists || 0;
+    const games = item.games || 0;
+    return { goals, assists, games, mvp: goals * 3 + assists * 2 + games };
+}
+
+export async function compressImageFileToDataUrl(file, maxSize = 160, quality = 0.76) {
+    if (!file) return '';
+    const imgUrl = URL.createObjectURL(file);
+    try {
+        const img = await new Promise((resolve, reject) => {
+            const el = new Image();
+            el.onload = () => resolve(el);
+            el.onerror = reject;
+            el.src = imgUrl;
+        });
+
+        const canvas = document.createElement('canvas');
+        canvas.width = maxSize;
+        canvas.height = maxSize;
+        const ctx = canvas.getContext('2d');
+
+        // Crop central quadrado
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, maxSize, maxSize);
+
+        let dataUrl = canvas.toDataURL('image/jpeg', quality);
+        if (dataUrl.length > 45000) {
+            dataUrl = canvas.toDataURL('image/jpeg', 0.55);
+        }
+        return dataUrl.length <= 46000 ? dataUrl : '';
+    } finally {
+        URL.revokeObjectURL(imgUrl);
+    }
 }
 
 export function sanitizeRoomId(raw) {

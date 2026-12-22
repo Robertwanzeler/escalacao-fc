@@ -38,6 +38,10 @@
                 </div>
 
                 <div class="header-actions">
+                    <button type="button" id="btnUserProfile" class="icon-btn profile-avatar-btn" title="Perfil do Técnico"
+                        aria-label="Perfil do Técnico">
+                        <span id="headerProfileContent">👤</span>
+                    </button>
                     <button type="button" id="btnJerseyPicker" class="icon-btn" title="Cor do uniforme"
                         aria-label="Cor do uniforme">
                         <span id="jerseyPreviewDot" class="jersey-dot"></span>
@@ -109,12 +113,17 @@
                         <div id="tacticBall" class="tactic-ball" style="display:none;left:50%;top:50%;"
                             aria-label="Bola tática">⚽</div>
                         <div id="tacticSideDock" class="tactic-side-dock">
-                            <button type="button" id="btnTacticMode" class="tactic-side-btn" title="Prancheta Tática" aria-label="Prancheta Tática">📋</button>
+                            <button type="button" id="btnTacticMode" class="tactic-side-btn" title="Prancheta Tática"
+                                aria-label="Prancheta Tática">📋</button>
                             <div id="tacticToolbar" class="tactic-toolbar" style="display:none;">
-                                <button type="button" class="tactic-side-btn active" data-tactic-tool="move" title="Mover jogadores livremente" aria-label="Mover">✋</button>
-                                <button type="button" class="tactic-side-btn" data-tactic-tool="arrow" title="Desenhar seta de jogada" aria-label="Desenhar seta">➜</button>
-                                <button type="button" id="btnClearArrows" class="tactic-side-btn" title="Limpar setas" aria-label="Limpar setas">🗑</button>
-                                <button type="button" id="btnResetPositions" class="tactic-side-btn" title="Resetar posições" aria-label="Resetar posições">↺</button>
+                                <button type="button" class="tactic-side-btn active" data-tactic-tool="move"
+                                    title="Mover jogadores livremente" aria-label="Mover">✋</button>
+                                <button type="button" class="tactic-side-btn" data-tactic-tool="arrow"
+                                    title="Desenhar seta de jogada" aria-label="Desenhar seta">➜</button>
+                                <button type="button" id="btnClearArrows" class="tactic-side-btn" title="Limpar setas"
+                                    aria-label="Limpar setas">🗑</button>
+                                <button type="button" id="btnResetPositions" class="tactic-side-btn"
+                                    title="Resetar posições" aria-label="Resetar posições">↺</button>
                             </div>
                         </div>
                         <div id="pitchPlayers"></div>
@@ -346,10 +355,23 @@
                     <div id="sheetTitle" class="sheet-title">Editar Jogador</div>
                     <div id="sheetSubtitle" class="sheet-subtitle">Posição</div>
                 </div>
-                <button type="button" class="sheet-close" data-close="playerSheet" aria-label="Fechar">×</button>
+                <div style="display:flex;align-items:center;gap:6px;">
+                    <button type="button" id="btnOpenCardFromEdit" class="btn-mini" style="display:none;">🃏 Ver Carta</button>
+                    <button type="button" class="sheet-close" data-close="playerSheet" aria-label="Fechar">×</button>
+                </div>
             </div>
 
             <div class="sheet-body">
+                <!-- Foto do Jogador -->
+                <div class="photo-upload-row">
+                    <div id="playerPhotoPreview" class="photo-preview-circle">👤</div>
+                    <div style="flex:1;display:flex;gap:6px;flex-wrap:wrap;">
+                        <button type="button" id="btnPickPlayerPhoto" class="btn-mini">Escolher Foto</button>
+                        <button type="button" id="btnRemovePlayerPhoto" class="btn-mini" style="display:none;">Remover Foto</button>
+                        <input type="file" id="inputPlayerPhoto" accept="image/*" hidden>
+                    </div>
+                </div>
+
                 <div class="form-row">
                     <div class="field-group">
                         <label class="field-label" for="inputPlayerName">Nome do Jogador</label>
@@ -380,6 +402,21 @@
                         <button type="button" class="role-opt" data-role="MEI">MEI</button>
                         <button type="button" class="role-opt" data-role="ATA">ATA</button>
                     </div>
+                </div>
+
+                <!-- Pé dominante & Bio -->
+                <div class="field-group">
+                    <span class="field-label">Pé Dominante</span>
+                    <div class="foot-selector" id="footSelector">
+                        <button type="button" class="role-opt active" data-foot="Destro">Destro</button>
+                        <button type="button" class="role-opt" data-foot="Canhoto">Canhoto</button>
+                        <button type="button" class="role-opt" data-foot="Ambidestro">Ambidestro</button>
+                    </div>
+                </div>
+
+                <div class="field-group">
+                    <label class="field-label" for="inputPlayerBio">Estilo / Observação</label>
+                    <input type="text" id="inputPlayerBio" class="field-input" placeholder="Ex: Motorzinho do meio, bom na bola parada" maxlength="60">
                 </div>
 
                 <!-- Avaliação 1 a 5 estrelas -->
@@ -512,6 +549,63 @@
             <div class="sheet-footer">
                 <button type="button" class="btn-secondary" data-close="goalSheet">Cancelar</button>
                 <button type="button" id="btnSaveGoal" class="btn-save">Confirmar Gol</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- BOTTOM SHEET: CARTA DO JOGADOR (ESTILO FIFA) -->
+    <div id="playerCardSheet" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="playerCardSheetTitle">
+        <div class="sheet-panel">
+            <div class="sheet-handle"></div>
+            <div class="sheet-header">
+                <div>
+                    <div id="playerCardSheetTitle" class="sheet-title">Carta do Jogador</div>
+                    <div id="playerCardSheetSub" class="sheet-subtitle">Perfil completo</div>
+                </div>
+                <button type="button" class="sheet-close" data-close="playerCardSheet" aria-label="Fechar">×</button>
+            </div>
+            <div class="sheet-body" id="playerCardContent"></div>
+            <div class="sheet-footer">
+                <button type="button" id="btnEditFromCard" class="btn-secondary">Editar</button>
+                <button type="button" id="btnExportCardPng" class="btn-save">Exportar Carta PNG</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- BOTTOM SHEET: PERFIL DO TÉCNICO / USUÁRIO -->
+    <div id="profileSheet" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="profileSheetTitle">
+        <div class="sheet-panel">
+            <div class="sheet-handle"></div>
+            <div class="sheet-header">
+                <div>
+                    <div id="profileSheetTitle" class="sheet-title">Perfil do Técnico</div>
+                    <div class="sheet-subtitle">Sua conta e times salvos</div>
+                </div>
+                <button type="button" class="sheet-close" data-close="profileSheet" aria-label="Fechar">×</button>
+            </div>
+            <div class="sheet-body">
+                <div class="photo-upload-row">
+                    <div id="coachPhotoPreview" class="photo-preview-circle">👤</div>
+                    <div style="flex:1;display:flex;flex-direction:column;gap:6px;">
+                        <input type="text" id="inputCoachName" class="field-input" placeholder="Seu nome de técnico" maxlength="28">
+                        <div style="display:flex;gap:6px;">
+                            <button type="button" id="btnPickCoachPhoto" class="btn-mini">Foto</button>
+                            <button type="button" id="btnRemoveCoachPhoto" class="btn-mini" style="display:none;">Remover</button>
+                            <input type="file" id="inputCoachPhoto" accept="image/*" hidden>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="auth-status-box">
+                    <div id="googleAuthInfo" style="font-size:12px;color:#cbd5e1;">Conta local no dispositivo</div>
+                    <button type="button" id="btnGoogleAuth" class="btn-secondary" style="width:100%;">Entrar com Google</button>
+                </div>
+
+                <div class="section-header" style="margin-top:4px;">
+                    <span class="section-title">Minhas Salas Salvas</span>
+                    <button type="button" id="btnSaveCurrentRoom" class="btn-mini">+ Salvar Atual</button>
+                </div>
+                <div id="savedRoomsList" class="cards-stack"></div>
             </div>
         </div>
     </div>

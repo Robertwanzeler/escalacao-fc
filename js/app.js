@@ -1,12 +1,14 @@
 import { DEFAULT_ROOM_ID, JERSEY_THEMES, MODALITIES, PITCH_SURFACES, TEAM_CRESTS } from './config.js';
 import { autoPickBestLineup, autoPickMixedLineup, drawBalancedTeams, formatDrawForWhatsApp } from './draw.js';
-import { exportLineupPng } from './export.js';
+import { exportLineupPng, exportPlayerCardPng } from './export.js';
 import { createCloudSync } from './firebase.js';
 import { formatTimer, playWhistleSound } from './match.js';
+import { addSavedRoom, loadUserProfile, removeSavedRoom, saveUserProfile } from './profile.js';
 import {
     buildRoomShareUrl,
     calcPlayerAvg,
     calcTeamAvg,
+    compressImageFileToDataUrl,
     createDefaultSkills,
     escapeHtml,
     getActiveModality,
@@ -14,6 +16,7 @@ import {
     getDefaultState,
     getFormationKey,
     getPlayerSkills,
+    getPlayerStats,
     getRoomIdFromUrl,
     getSkillDefs,
     getSlotPosition,
@@ -37,7 +40,9 @@ import {
     let currentRoomId = getRoomIdFromUrl();
     const isReadOnly = isReadOnlyFromUrl();
     let state = loadLocalState(currentRoomId);
+    let userProfile = loadUserProfile();
     let editingContext = null;
+    let viewingCardContext = null;
     let confirmCallback = null;
     let toastTimer = null;
     let drawSelection = new Set();
@@ -69,6 +74,8 @@ import {
         roomChipLabel: document.getElementById('roomChipLabel'),
         countText: document.getElementById('countText'),
         overallRating: document.getElementById('overallRating'),
+        btnUserProfile: document.getElementById('btnUserProfile'),
+        headerProfileContent: document.getElementById('headerProfileContent'),
         btnJerseyPicker: document.getElementById('btnJerseyPicker'),
         btnExportPng: document.getElementById('btnExportPng'),
         btnShareRoom: document.getElementById('btnShareRoom'),
@@ -128,18 +135,44 @@ import {
         playerSheet: document.getElementById('playerSheet'),
         sheetTitle: document.getElementById('sheetTitle'),
         sheetSubtitle: document.getElementById('sheetSubtitle'),
+        btnOpenCardFromEdit: document.getElementById('btnOpenCardFromEdit'),
+        playerPhotoPreview: document.getElementById('playerPhotoPreview'),
+        btnPickPlayerPhoto: document.getElementById('btnPickPlayerPhoto'),
+        btnRemovePlayerPhoto: document.getElementById('btnRemovePlayerPhoto'),
+        inputPlayerPhoto: document.getElementById('inputPlayerPhoto'),
         inputPlayerName: document.getElementById('inputPlayerName'),
         inputPlayerNumber: document.getElementById('inputPlayerNumber'),
         captainToggleRow: document.getElementById('captainToggleRow'),
         inputIsCaptain: document.getElementById('inputIsCaptain'),
         reserveRoleGroup: document.getElementById('reserveRoleGroup'),
         roleSelector: document.getElementById('roleSelector'),
+        footSelector: document.getElementById('footSelector'),
+        inputPlayerBio: document.getElementById('inputPlayerBio'),
         skillsBoxTitle: document.getElementById('skillsBoxTitle'),
         sheetAvgBadge: document.getElementById('sheetAvgBadge'),
         skillsEditorList: document.getElementById('skillsEditorList'),
         btnSwapFromStarter: document.getElementById('btnSwapFromStarter'),
         btnRemovePlayer: document.getElementById('btnRemovePlayer'),
         btnSavePlayer: document.getElementById('btnSavePlayer'),
+
+        // Player Card Sheet
+        playerCardSheet: document.getElementById('playerCardSheet'),
+        playerCardSheetSub: document.getElementById('playerCardSheetSub'),
+        playerCardContent: document.getElementById('playerCardContent'),
+        btnEditFromCard: document.getElementById('btnEditFromCard'),
+        btnExportCardPng: document.getElementById('btnExportCardPng'),
+
+        // Profile Sheet
+        profileSheet: document.getElementById('profileSheet'),
+        coachPhotoPreview: document.getElementById('coachPhotoPreview'),
+        inputCoachName: document.getElementById('inputCoachName'),
+        btnPickCoachPhoto: document.getElementById('btnPickCoachPhoto'),
+        btnRemoveCoachPhoto: document.getElementById('btnRemoveCoachPhoto'),
+        inputCoachPhoto: document.getElementById('inputCoachPhoto'),
+        googleAuthInfo: document.getElementById('googleAuthInfo'),
+        btnGoogleAuth: document.getElementById('btnGoogleAuth'),
+        btnSaveCurrentRoom: document.getElementById('btnSaveCurrentRoom'),
+        savedRoomsList: document.getElementById('savedRoomsList'),
 
         // Swap Sheet
         swapSheet: document.getElementById('swapSheet'),
@@ -433,7 +466,8 @@ import {
                         <div class="card-avg">${starIconSvg(13)} ${avg}</div>
                     </div>
                     <div class="card-actions">
-                        <button type="button" class="btn-card accent" data-escalar-reserve="${idx}">Escalar no Campo</button>
+                        <button type="button" class="btn-card accent" data-escalar-reserve="${idx}">Escalar</button>
+                        <button type="button" class="btn-card" data-card-reserve="${idx}">Carta</button>
                         <button type="button" class="btn-card" data-edit-reserve="${idx}">Editar</button>
                     </div>
                 </div>
@@ -674,8 +708,19 @@ import {
         `).join('');
     }
 
+    function renderHeaderProfile() {
+        const googleUser = cloudSync.getCurrentUser();
+        const photo = userProfile.coachPhoto || googleUser?.photoURL || '';
+        if (photo) {
+            el.headerProfileContent.innerHTML = `<img src="${escapeHtml(photo)}" alt="Perfil">`;
+        } else {
+            el.headerProfileContent.textContent = '👤';
+        }
+    }
+
     function renderAll() {
         applyJerseyTheme();
+        renderHeaderProfile();
         renderHeader();
         renderPitch();
         renderReserves();
@@ -758,6 +803,113 @@ import {
         return 'MEI';
     }
 
+    function updateFootButtons() {
+        if (!editingContext) return;
+        const foot = editingContext.draftFoot || 'Destro';
+        el.footSelector.querySelectorAll('[data-foot]').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.foot === foot);
+        });
+    }
+
+    function updatePlayerPhotoPreview() {
+        if (!editingContext) return;
+        const photo = editingContext.draftPhoto || '';
+        if (photo) {
+            el.playerPhotoPreview.innerHTML = `<img src="${escapeHtml(photo)}" alt="Foto do jogador">`;
+            el.btnRemovePlayerPhoto.style.display = 'inline-block';
+        } else {
+            el.playerPhotoPreview.textContent = '👤';
+            el.btnRemovePlayerPhoto.style.display = 'none';
+        }
+    }
+
+    function renderRadarSvg(player, isGk) {
+        const defs = getSkillDefs(isGk);
+        const skills = getPlayerSkills(player, isGk);
+        const cx = 130;
+        const cy = 110;
+        const rMax = 72;
+
+        const rings = [1, 2, 3, 4, 5].map(ring => {
+            const rr = (rMax * ring) / 5;
+            const pts = defs.map((_, i) => {
+                const ang = -Math.PI / 2 + (i * Math.PI * 2) / 6;
+                return `${(cx + rr * Math.cos(ang)).toFixed(1)},${(cy + rr * Math.sin(ang)).toFixed(1)}`;
+            }).join(' ');
+            return `<polygon points="${pts}" fill="none" stroke="rgba(255,255,255,${ring === 5 ? 0.25 : 0.1})" stroke-width="1"/>`;
+        }).join('');
+
+        const polyPts = defs.map((def, i) => {
+            const val = skills[def.key] || 3;
+            const rr = (rMax * val) / 5;
+            const ang = -Math.PI / 2 + (i * Math.PI * 2) / 6;
+            return `${(cx + rr * Math.cos(ang)).toFixed(1)},${(cy + rr * Math.sin(ang)).toFixed(1)}`;
+        }).join(' ');
+
+        const labels = defs.map((def, i) => {
+            const ang = -Math.PI / 2 + (i * Math.PI * 2) / 6;
+            const lx = (cx + (rMax + 26) * Math.cos(ang)).toFixed(1);
+            const ly = (cy + (rMax + 18) * Math.sin(ang)).toFixed(1);
+            const val = skills[def.key] || 3;
+            return `<text x="${lx}" y="${ly}" text-anchor="middle" dominant-baseline="middle" fill="#cbd5e1" font-size="9.5" font-weight="700">${escapeHtml(def.label.slice(0, 8))} (${val})</text>`;
+        }).join('');
+
+        return `
+            <svg width="260" height="220" viewBox="0 0 260 220" aria-hidden="true">
+                ${rings}
+                <polygon points="${polyPts}" fill="rgba(16, 185, 129, 0.32)" stroke="#34d399" stroke-width="2"/>
+                ${labels}
+            </svg>
+        `;
+    }
+
+    function openPlayerCard(type, index) {
+        const slots = getActiveSlots(state);
+        const player = type === 'starter' ? state.starters[index] : state.reserves[index];
+        if (!player || !player.name) return;
+
+        const isGk = type === 'starter' ? index === 0 : isNaturalGoalkeeper(player);
+        const slotRole = type === 'starter' ? (slots[index]?.role || 'MEI') : (player.prefRole || 'MEI');
+        const positions = normalizePositions(player.positions, isGk, slotRole);
+        const avg = calcPlayerAvg(player, isGk);
+        const stats = getPlayerStats(state, player.name);
+        const theme = JERSEY_THEMES[state.jerseyTheme] || JERSEY_THEMES.emerald;
+        const tierClass = avg >= 4.0 ? 'tier-gold' : (avg >= 3.0 ? 'tier-emerald' : '');
+
+        viewingCardContext = { type, index, player, isGk, slotRole };
+        el.playerCardSheetSub.textContent = type === 'starter' ? `Titular • ${slotRole}` : 'Banco de Reservas';
+        el.btnEditFromCard.style.display = isReadOnly ? 'none' : 'inline-block';
+
+        const avatarHtml = player.photo
+            ? `<img src="${escapeHtml(player.photo)}" alt="${escapeHtml(player.name)}">`
+            : renderJerseySvg({ theme, isGk, number: player.number || 10, size: 68 });
+
+        el.playerCardContent.innerHTML = `
+            <div class="fifa-card ${tierClass}">
+                <div class="fifa-card-top">
+                    <div class="fifa-ovr-col">
+                        <div class="fifa-ovr-val">${avg.toFixed(1)}</div>
+                        <div class="fifa-ovr-pos">${escapeHtml(positions.slice(0, 3).join(' • '))}</div>
+                        <div class="fifa-ovr-meta">#${escapeHtml(player.number || 10)} ★</div>
+                    </div>
+                    <div class="fifa-avatar-box">${avatarHtml}</div>
+                </div>
+                <div class="fifa-name-block">
+                    <div class="fifa-player-name">${escapeHtml(player.name)}</div>
+                    <div class="fifa-player-sub">${escapeHtml(player.foot || 'Destro')}${player.bio ? ` • ${escapeHtml(player.bio)}` : ''}</div>
+                </div>
+                <div class="fifa-radar-wrap">${renderRadarSvg(player, isGk)}</div>
+                <div class="fifa-stats-row">
+                    <div><div class="fifa-stat-val">${stats.goals}</div><div class="fifa-stat-lbl">GOLS</div></div>
+                    <div><div class="fifa-stat-val">${stats.assists}</div><div class="fifa-stat-lbl">ASSISTS</div></div>
+                    <div><div class="fifa-stat-val">${stats.games}</div><div class="fifa-stat-lbl">JOGOS</div></div>
+                    <div><div class="fifa-stat-val" style="color:#fbbf24;">${stats.mvp}</div><div class="fifa-stat-lbl">MVP</div></div>
+                </div>
+            </div>
+        `;
+        showSheet(el.playerCardSheet);
+    }
+
     function openStarterEditor(index) {
         if (!guardEditable()) return;
         const slot = getActiveSlots(state)[index];
@@ -773,14 +925,19 @@ import {
             isGk: draftPositions.includes('GOL'),
             draftRole: slot.role,
             draftPositions,
+            draftPhoto: player?.photo || '',
+            draftFoot: player?.foot || 'Destro',
+            draftBio: player?.bio || '',
             draftSkillsOutfield: player ? getPlayerSkills(player, false) : createDefaultSkills(false, 3),
             draftSkillsGk: player ? getPlayerSkills(player, true) : createDefaultSkills(true, 3)
         };
 
         el.sheetTitle.textContent = player ? 'Editar Titular' : 'Escalar Jogador';
         el.sheetSubtitle.textContent = `${slot.role} — ${slot.label}`;
+        el.btnOpenCardFromEdit.style.display = player ? 'inline-block' : 'none';
         el.inputPlayerName.value = player ? player.name : '';
         el.inputPlayerNumber.value = player ? (player.number || (index + 1)) : (index + 1);
+        el.inputPlayerBio.value = editingContext.draftBio;
         el.captainToggleRow.style.display = 'flex';
         el.inputIsCaptain.checked = Boolean(player && player.isCaptain);
         el.reserveRoleGroup.style.display = 'flex';
@@ -788,6 +945,8 @@ import {
         el.btnRemovePlayer.textContent = 'Tirar do Campo';
         el.btnSwapFromStarter.style.display = state.reserves.length > 0 ? 'block' : 'none';
 
+        updatePlayerPhotoPreview();
+        updateFootButtons();
         updateRoleButtons();
         renderSkillsEditor();
         showSheet(el.playerSheet);
@@ -809,14 +968,19 @@ import {
             isGk: draftPositions.includes('GOL'),
             draftRole: prefRole,
             draftPositions,
+            draftPhoto: res?.photo || '',
+            draftFoot: res?.foot || 'Destro',
+            draftBio: res?.bio || '',
             draftSkillsOutfield: res ? getPlayerSkills(res, false) : createDefaultSkills(false, 3),
             draftSkillsGk: res ? getPlayerSkills(res, true) : createDefaultSkills(true, 3)
         };
 
         el.sheetTitle.textContent = isNew ? 'Novo Reserva' : 'Editar Reserva';
         el.sheetSubtitle.textContent = 'Banco de Reservas';
+        el.btnOpenCardFromEdit.style.display = isNew ? 'none' : 'inline-block';
         el.inputPlayerName.value = res ? res.name : '';
         el.inputPlayerNumber.value = res ? (res.number || 12) : (12 + state.reserves.length);
+        el.inputPlayerBio.value = editingContext.draftBio;
         el.captainToggleRow.style.display = 'none';
         el.inputIsCaptain.checked = false;
         el.reserveRoleGroup.style.display = 'flex';
@@ -824,6 +988,8 @@ import {
         el.btnRemovePlayer.textContent = 'Excluir Reserva';
         el.btnSwapFromStarter.style.display = 'none';
 
+        updatePlayerPhotoPreview();
+        updateFootButtons();
         updateRoleButtons();
         renderSkillsEditor();
         showSheet(el.playerSheet);
@@ -842,6 +1008,9 @@ import {
         const number = (numRaw >= 1 && numRaw <= 99) ? numRaw : 10;
         const positions = [...(editingContext.draftPositions || ['MEI'])];
         const isGkPos = positions.includes('GOL');
+        const photo = editingContext.draftPhoto || '';
+        const foot = editingContext.draftFoot || 'Destro';
+        const bio = el.inputPlayerBio.value.trim().slice(0, 60);
 
         if (editingContext.type === 'starter') {
             const isCaptain = Boolean(el.inputIsCaptain.checked);
@@ -856,6 +1025,9 @@ import {
                 isGk: isGkPos || editingContext.index === 0,
                 isCaptain,
                 positions,
+                photo,
+                foot,
+                bio,
                 skillsOutfield: normalizeSkills(editingContext.draftSkillsOutfield, false),
                 skillsGk: normalizeSkills(editingContext.draftSkillsGk, true)
             };
@@ -871,6 +1043,9 @@ import {
                 isGk: isGkPos,
                 isCaptain: false,
                 positions,
+                photo,
+                foot,
+                bio,
                 skillsOutfield: normalizeSkills(editingContext.draftSkillsOutfield, false),
                 skillsGk: normalizeSkills(editingContext.draftSkillsGk, true)
             };
@@ -1087,6 +1262,45 @@ import {
         showSheet(el.jerseySheet);
     }
 
+    function openProfileSheet() {
+        const googleUser = cloudSync.getCurrentUser();
+        el.inputCoachName.value = userProfile.coachName || googleUser?.displayName || 'Técnico';
+        const photo = userProfile.coachPhoto || googleUser?.photoURL || '';
+        if (photo) {
+            el.coachPhotoPreview.innerHTML = `<img src="${escapeHtml(photo)}" alt="Técnico">`;
+            el.btnRemoveCoachPhoto.style.display = userProfile.coachPhoto ? 'inline-block' : 'none';
+        } else {
+            el.coachPhotoPreview.textContent = '👤';
+            el.btnRemoveCoachPhoto.style.display = 'none';
+        }
+
+        if (googleUser) {
+            el.googleAuthInfo.textContent = `Conectado: ${googleUser.displayName || googleUser.email || 'Conta Google'}`;
+            el.btnGoogleAuth.textContent = 'Sair da Conta Google';
+        } else {
+            el.googleAuthInfo.textContent = 'Perfil salvo localmente no dispositivo';
+            el.btnGoogleAuth.textContent = 'Entrar com Google';
+        }
+
+        if (!userProfile.savedRooms || userProfile.savedRooms.length === 0) {
+            el.savedRoomsList.innerHTML = `<div class="empty-box" style="padding:14px;">Nenhuma sala salva ainda. Clique em <strong>+ Salvar Atual</strong> para guardar este time.</div>`;
+        } else {
+            el.savedRoomsList.innerHTML = userProfile.savedRooms.map(r => `
+                <div class="saved-room-row">
+                    <div style="min-width:0;">
+                        <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.teamName)}</div>
+                        <div style="font-size:10px;color:#94a3b8;">${escapeHtml(r.roomId)}</div>
+                    </div>
+                    <div style="display:flex;gap:6px;flex-shrink:0;">
+                        <button type="button" class="btn-mini" data-open-saved-room="${escapeHtml(r.roomId)}">Abrir</button>
+                        <button type="button" class="btn-mini" data-del-saved-room="${escapeHtml(r.roomId)}">×</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+        showSheet(el.profileSheet);
+    }
+
     function openConfirm(title, desc, onConfirm) {
         el.confirmTitle.textContent = title;
         el.confirmDesc.textContent = desc;
@@ -1112,7 +1326,7 @@ import {
         const node = e.target.closest('.player-node');
         if (!node || e.button !== 0) return;
         if (isReadOnly) {
-            showToast('Modo somente leitura');
+            openPlayerCard('starter', Number(node.dataset.starterIndex));
             return;
         }
 
@@ -1384,6 +1598,11 @@ import {
             openSwapForReserve(Number(escBtn.dataset.escalarReserve));
             return;
         }
+        const cardBtn = e.target.closest('[data-card-reserve]');
+        if (cardBtn) {
+            openPlayerCard('reserve', Number(cardBtn.dataset.cardReserve));
+            return;
+        }
         const editBtn = e.target.closest('[data-edit-reserve]');
         if (editBtn) {
             openReserveEditor(Number(editBtn.dataset.editReserve));
@@ -1444,6 +1663,146 @@ import {
     el.btnSwapFromStarter.addEventListener('click', () => {
         if (editingContext && editingContext.type === 'starter') {
             openSwapForStarter(editingContext.index);
+        }
+    });
+
+    // Foto, Pé dominante e Carta do Jogador
+    el.btnPickPlayerPhoto.addEventListener('click', () => el.inputPlayerPhoto.click());
+    el.inputPlayerPhoto.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file || !editingContext) return;
+        try {
+            const compressed = await compressImageFileToDataUrl(file);
+            if (!compressed) {
+                showToast('Não foi possível processar a imagem');
+                return;
+            }
+            editingContext.draftPhoto = compressed;
+            updatePlayerPhotoPreview();
+            showToast('Foto carregada!');
+        } catch {
+            showToast('Erro ao carregar foto');
+        } finally {
+            el.inputPlayerPhoto.value = '';
+        }
+    });
+
+    el.btnRemovePlayerPhoto.addEventListener('click', () => {
+        if (!editingContext) return;
+        editingContext.draftPhoto = '';
+        updatePlayerPhotoPreview();
+    });
+
+    el.footSelector.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-foot]');
+        if (!btn || !editingContext) return;
+        editingContext.draftFoot = btn.dataset.foot;
+        updateFootButtons();
+    });
+
+    el.btnOpenCardFromEdit.addEventListener('click', () => {
+        if (!editingContext || editingContext.type === 'new-reserve') return;
+        const { type, index } = editingContext;
+        hideSheet(el.playerSheet);
+        openPlayerCard(type, index);
+    });
+
+    el.btnEditFromCard.addEventListener('click', () => {
+        if (!viewingCardContext) return;
+        const { type, index } = viewingCardContext;
+        hideSheet(el.playerCardSheet);
+        if (type === 'starter') openStarterEditor(index);
+        else openReserveEditor(index);
+    });
+
+    el.btnExportCardPng.addEventListener('click', async () => {
+        if (!viewingCardContext) return;
+        try {
+            showToast('Gerando carta PNG...');
+            const res = await exportPlayerCardPng({ ...viewingCardContext, state });
+            if (res?.downloaded) showToast('Carta PNG baixada!');
+            else if (res?.shared) showToast('Carta compartilhada!');
+        } catch {
+            showToast('Erro ao gerar carta PNG');
+        }
+    });
+
+    // Perfil do Técnico / Usuário
+    el.btnUserProfile.addEventListener('click', openProfileSheet);
+    el.inputCoachName.addEventListener('input', () => {
+        userProfile = saveUserProfile({ ...userProfile, coachName: el.inputCoachName.value || 'Técnico' });
+    });
+
+    el.btnPickCoachPhoto.addEventListener('click', () => el.inputCoachPhoto.click());
+    el.inputCoachPhoto.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+            const compressed = await compressImageFileToDataUrl(file);
+            if (!compressed) {
+                showToast('Imagem muito grande');
+                return;
+            }
+            userProfile = saveUserProfile({ ...userProfile, coachPhoto: compressed });
+            renderHeaderProfile();
+            openProfileSheet();
+            showToast('Foto do perfil atualizada!');
+        } catch {
+            showToast('Erro ao carregar foto');
+        } finally {
+            el.inputCoachPhoto.value = '';
+        }
+    });
+
+    el.btnRemoveCoachPhoto.addEventListener('click', () => {
+        userProfile = saveUserProfile({ ...userProfile, coachPhoto: '' });
+        renderHeaderProfile();
+        openProfileSheet();
+    });
+
+    el.btnGoogleAuth.addEventListener('click', async () => {
+        const current = cloudSync.getCurrentUser();
+        if (current) {
+            await cloudSync.signOutGoogle();
+            renderHeaderProfile();
+            openProfileSheet();
+            showToast('Desconectado do Google');
+            return;
+        }
+        const res = await cloudSync.signInWithGoogle();
+        if (res.ok) {
+            if (!userProfile.coachPhoto && res.user.photoURL) {
+                userProfile = saveUserProfile({
+                    ...userProfile,
+                    coachName: res.user.displayName || userProfile.coachName
+                });
+            }
+            renderHeaderProfile();
+            openProfileSheet();
+            showToast('Conectado com Google!');
+        } else {
+            showToast(res.message || 'Erro ao entrar com Google');
+        }
+    });
+
+    el.btnSaveCurrentRoom.addEventListener('click', () => {
+        userProfile = addSavedRoom(userProfile, currentRoomId, state.teamName);
+        openProfileSheet();
+        showToast('Sala salva nos seus favoritos!');
+    });
+
+    el.savedRoomsList.addEventListener('click', (e) => {
+        const openBtn = e.target.closest('[data-open-saved-room]');
+        if (openBtn) {
+            hideSheet(el.profileSheet);
+            switchToRoom(openBtn.dataset.openSavedRoom);
+            return;
+        }
+        const delBtn = e.target.closest('[data-del-saved-room]');
+        if (delBtn) {
+            userProfile = removeSavedRoom(userProfile, delBtn.dataset.delSavedRoom);
+            openProfileSheet();
+            showToast('Sala removida dos favoritos');
         }
     });
 
@@ -1786,7 +2145,7 @@ import {
         });
     });
 
-    [el.playerSheet, el.swapSheet, el.roomSheet, el.jerseySheet, el.goalSheet, el.confirmSheet].forEach(sheet => {
+    [el.playerSheet, el.playerCardSheet, el.profileSheet, el.swapSheet, el.roomSheet, el.jerseySheet, el.goalSheet, el.confirmSheet].forEach(sheet => {
         sheet.addEventListener('click', (e) => {
             if (e.target === sheet) hideSheet(sheet);
         });

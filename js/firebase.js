@@ -8,6 +8,8 @@ import { sanitizeRoomId } from './state.js';
 export function createCloudSync({ getLocalState, onRemoteState, onStatus }) {
     let cloudDb = null;
     let fsMod = null;
+    let authModRef = null;
+    let authRef = null;
     let cloudDocRef = null;
     let unsubscribe = null;
     let cloudReady = false;
@@ -85,6 +87,8 @@ export function createCloudSync({ getLocalState, onRemoteState, onStatus }) {
                 : appMod.initializeApp(CUSTOM_FIREBASE_CONFIG);
 
             const auth = authMod.getAuth(app);
+            authModRef = authMod;
+            authRef = auth;
             cloudDb = firestoreMod.getFirestore(app);
             fsMod = firestoreMod;
 
@@ -126,10 +130,63 @@ export function createCloudSync({ getLocalState, onRemoteState, onStatus }) {
         }
     }
 
+    function getCurrentUser() {
+        const u = authRef?.currentUser;
+        if (!u || u.isAnonymous) return null;
+        return {
+            uid: u.uid,
+            displayName: u.displayName || '',
+            photoURL: u.photoURL || '',
+            email: u.email || ''
+        };
+    }
+
+    async function signInWithGoogle() {
+        if (!authModRef || !authRef) {
+            return { ok: false, message: 'Firebase offline no momento' };
+        }
+        try {
+            const provider = new authModRef.GoogleAuthProvider();
+            const res = await authModRef.signInWithPopup(authRef, provider);
+            const u = res.user;
+            return {
+                ok: true,
+                user: {
+                    uid: u.uid,
+                    displayName: u.displayName || '',
+                    photoURL: u.photoURL || '',
+                    email: u.email || ''
+                }
+            };
+        } catch (err) {
+            const code = err?.code || '';
+            if (code === 'auth/operation-not-allowed') {
+                return { ok: false, code, message: 'Ative o Login Google no Firebase Console para usar' };
+            }
+            if (code === 'auth/popup-closed-by-user') {
+                return { ok: false, code, message: 'Login cancelado' };
+            }
+            return { ok: false, code, message: 'Não foi possível entrar com Google' };
+        }
+    }
+
+    async function signOutGoogle() {
+        if (!authModRef || !authRef) return;
+        try {
+            await authModRef.signOut(authRef);
+            await authModRef.signInAnonymously(authRef);
+        } catch {
+            // Ignora
+        }
+    }
+
     return {
         init,
         pushNow,
         schedulePush,
-        switchRoom
+        switchRoom,
+        getCurrentUser,
+        signInWithGoogle,
+        signOutGoogle
     };
 }
