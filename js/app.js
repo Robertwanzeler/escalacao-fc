@@ -76,6 +76,7 @@ import {
         pitchContainer: document.getElementById('pitchContainer'),
         tacticOverlay: document.getElementById('tacticOverlay'),
         tacticBall: document.getElementById('tacticBall'),
+        tacticSideDock: document.getElementById('tacticSideDock'),
         pitchPlayers: document.getElementById('pitchPlayers'),
         btnAutoBest: document.getElementById('btnAutoBest'),
         btnAutoMixed: document.getElementById('btnAutoMixed'),
@@ -355,7 +356,7 @@ import {
         el.tacticBall.style.display = tacticMode ? 'flex' : 'none';
         el.tacticBall.style.left = `${ballPos.x}%`;
         el.tacticBall.style.top = `${ballPos.y}%`;
-        el.tacticToolbar.style.display = tacticMode ? 'grid' : 'none';
+        el.tacticToolbar.style.display = tacticMode ? 'flex' : 'none';
         el.btnTacticMode.classList.toggle('active', tacticMode);
     }
 
@@ -1296,6 +1297,10 @@ import {
         showToast('Time mesclado escalado!');
     });
 
+    el.tacticSideDock.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+    });
+
     el.btnTacticMode.addEventListener('click', () => {
         if (!guardEditable()) return;
         tacticMode = !tacticMode;
@@ -1763,7 +1768,7 @@ import {
         el.teamNameInput.readOnly = true;
         el.btnAutoBest.style.display = 'none';
         el.btnAutoMixed.style.display = 'none';
-        el.btnTacticMode.style.display = 'none';
+        el.tacticSideDock.style.display = 'none';
         el.btnAddReserve.style.display = 'none';
         el.btnImportJson.style.display = 'none';
         el.btnResetDefault.style.display = 'none';
