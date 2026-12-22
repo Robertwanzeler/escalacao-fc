@@ -184,15 +184,21 @@ export const JERSEY_THEMES = {
         start: '#10b981',
         end: '#047857',
         border: '#ffffff',
-        text: '#ffffff'
+        text: '#ffffff',
+        collar: '#d1fae5',
+        pattern: 'solid',
+        stripeColor: '#059669'
     },
     crimson: {
         id: 'crimson',
         label: 'Rubro-Negro',
         start: '#dc2626',
-        end: '#111827',
+        end: '#991b1b',
         border: '#fecaca',
-        text: '#ffffff'
+        text: '#ffffff',
+        collar: '#111827',
+        pattern: 'hoops',
+        stripeColor: '#111827'
     },
     royal: {
         id: 'royal',
@@ -200,15 +206,21 @@ export const JERSEY_THEMES = {
         start: '#2563eb',
         end: '#1d4ed8',
         border: '#dbeafe',
-        text: '#ffffff'
+        text: '#ffffff',
+        collar: '#eff6ff',
+        pattern: 'solid',
+        stripeColor: '#1e40af'
     },
     gold: {
         id: 'gold',
         label: 'Amarelo',
-        start: '#eab308',
+        start: '#facc15',
         end: '#ca8a04',
         border: '#fef9c3',
-        text: '#0f172a'
+        text: '#0f172a',
+        collar: '#15803d',
+        pattern: 'solid',
+        stripeColor: '#eab308'
     },
     white: {
         id: 'white',
@@ -216,7 +228,10 @@ export const JERSEY_THEMES = {
         start: '#f8fafc',
         end: '#cbd5e1',
         border: '#94a3b8',
-        text: '#0f172a'
+        text: '#0f172a',
+        collar: '#0f172a',
+        pattern: 'sash',
+        stripeColor: '#1e293b'
     },
     purple: {
         id: 'purple',
@@ -224,6 +239,31 @@ export const JERSEY_THEMES = {
         start: '#9333ea',
         end: '#6b21a8',
         border: '#e9d5ff',
-        text: '#ffffff'
+        text: '#ffffff',
+        collar: '#f3e8ff',
+        pattern: 'solid',
+        stripeColor: '#7e22ce'
+    },
+    bw: {
+        id: 'bw',
+        label: 'Alvinegro',
+        start: '#f8fafc',
+        end: '#e2e8f0',
+        border: '#cbd5e1',
+        text: '#fbbf24',
+        collar: '#090d16',
+        pattern: 'stripes',
+        stripeColor: '#111827'
+    },
+    sky: {
+        id: 'sky',
+        label: 'Celeste',
+        start: '#38bdf8',
+        end: '#0284c7',
+        border: '#e0f2fe',
+        text: '#082f49',
+        collar: '#ffffff',
+        pattern: 'stripes',
+        stripeColor: '#f8fafc'
     }
 };

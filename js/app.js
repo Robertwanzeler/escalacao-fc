@@ -135,6 +135,74 @@ import {
         return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
     }
 
+    let svgUidCounter = 0;
+    function renderJerseySvg({ theme, isGk = false, isEmpty = false, number = '', size = 48 }) {
+        if (isEmpty) {
+            return `
+                <svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+                    <path d="M21 10 L26 14 Q32 18 38 14 L43 10 L56 18 L51 31 L45 28 L45 55 L19 55 L19 28 L13 31 L8 18 Z"
+                          fill="rgba(15, 23, 42, 0.72)" stroke="rgba(255, 255, 255, 0.6)" stroke-width="2.5" stroke-dasharray="4 3" stroke-linejoin="round"/>
+                    <text x="32" y="39" text-anchor="middle" fill="rgba(255,255,255,0.88)" font-size="22" font-weight="800">+</text>
+                </svg>
+            `;
+        }
+
+        const uid = ++svgUidCounter;
+        const activeTheme = isGk
+            ? { start: '#f59e0b', end: '#b45309', border: '#fef3c7', text: '#ffffff', collar: '#111827', pattern: 'solid', stripeColor: '#d97706' }
+            : (theme || JERSEY_THEMES.emerald);
+
+        const shirtPath = 'M21 10 L26 14 Q32 18 38 14 L43 10 L56 18 L51 31 L45 28 L45 55 L19 55 L19 28 L13 31 L8 18 Z';
+        let patternMarkup = '';
+        if (activeTheme.pattern === 'hoops') {
+            patternMarkup = `
+                <rect x="6" y="21" width="52" height="7" fill="${activeTheme.stripeColor}" opacity="0.92"/>
+                <rect x="6" y="35" width="52" height="7" fill="${activeTheme.stripeColor}" opacity="0.92"/>
+                <rect x="6" y="49" width="52" height="7" fill="${activeTheme.stripeColor}" opacity="0.92"/>
+            `;
+        } else if (activeTheme.pattern === 'stripes') {
+            patternMarkup = `
+                <rect x="19" y="8" width="6" height="50" fill="${activeTheme.stripeColor}" opacity="0.9"/>
+                <rect x="29" y="8" width="6" height="50" fill="${activeTheme.stripeColor}" opacity="0.9"/>
+                <rect x="39" y="8" width="6" height="50" fill="${activeTheme.stripeColor}" opacity="0.9"/>
+            `;
+        } else if (activeTheme.pattern === 'sash') {
+            patternMarkup = `
+                <polygon points="10,14 22,10 50,55 38,55" fill="${activeTheme.stripeColor}" opacity="0.88"/>
+            `;
+        }
+
+        const displayNum = escapeHtml(String(number));
+        const hasDarkNum = activeTheme.text === '#0f172a' || activeTheme.text === '#082f49';
+        const numStroke = hasDarkNum ? 'rgba(255,255,255,0.6)' : 'rgba(9,13,22,0.75)';
+
+        return `
+            <svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+                <defs>
+                    <linearGradient id="jgrad-${uid}" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="${activeTheme.start}"/>
+                        <stop offset="100%" stop-color="${activeTheme.end}"/>
+                    </linearGradient>
+                    <clipPath id="jclip-${uid}">
+                        <path d="${shirtPath}"/>
+                    </clipPath>
+                </defs>
+                <g clip-path="url(#jclip-${uid})">
+                    <rect x="0" y="0" width="64" height="64" fill="url(#jgrad-${uid})"/>
+                    ${patternMarkup}
+                    <path d="M8 18 L32 8 L32 56 L8 56 Z" fill="rgba(255,255,255,0.08)"/>
+                </g>
+                <path d="${shirtPath}" fill="none" stroke="${activeTheme.border}" stroke-width="2.2" stroke-linejoin="round"/>
+                <path d="M21 10 L26 14 Q32 19 38 14 L43 10" fill="none" stroke="${activeTheme.collar}" stroke-width="3" stroke-linecap="round"/>
+                ${displayNum ? `
+                    <text x="32" y="39" text-anchor="middle" dominant-baseline="middle"
+                          fill="${activeTheme.text}" stroke="${numStroke}" stroke-width="2.5" paint-order="stroke"
+                          font-size="16" font-weight="900" font-family="-apple-system, BlinkMacSystemFont, sans-serif">${displayNum}</text>
+                ` : ''}
+            </svg>
+        `;
+    }
+
     function showToast(msg) {
         el.toast.textContent = msg;
         el.toast.classList.add('show');
@@ -200,6 +268,8 @@ import {
 
     function renderPitch() {
         const slots = getActiveSlots(state);
+        const theme = JERSEY_THEMES[state.jerseyTheme] || JERSEY_THEMES.emerald;
+        el.pitchContainer.dataset.modality = state.modality || '11';
         let html = '';
 
         slots.forEach((slot, idx) => {
@@ -207,9 +277,7 @@ import {
             const isGk = idx === 0;
             const hasPlayer = Boolean(player && player.name);
             const avg = hasPlayer ? calcPlayerAvg(player, isGk).toFixed(1) : '';
-            const discClass = hasPlayer
-                ? (isGk ? 'player-disc is-gk' : 'player-disc')
-                : 'player-disc is-empty';
+            const num = hasPlayer ? (player.number || (idx + 1)) : '';
 
             html += `
                 <button
@@ -219,9 +287,9 @@ import {
                     data-starter-index="${idx}"
                     aria-label="${hasPlayer ? escapeHtml(player.name) : 'Adicionar ' + slot.label}"
                 >
-                    <div class="${discClass}">
+                    <div class="player-shirt-wrap">
+                        ${renderJerseySvg({ theme, isGk, isEmpty: !hasPlayer, number: num, size: 50 })}
                         ${hasPlayer && player.isCaptain ? '<span class="captain-badge" title="Capitão">C</span>' : ''}
-                        <span>${hasPlayer ? escapeHtml(player.number || (idx + 1)) : '+'}</span>
                         ${hasPlayer ? `<span class="player-star-pill">${starIconSvg(9)}${avg}</span>` : ''}
                     </div>
                     <div class="player-tag">
@@ -833,7 +901,7 @@ import {
     function openJerseySheet() {
         el.jerseyOptionsGrid.innerHTML = Object.values(JERSEY_THEMES).map(theme => `
             <button type="button" class="jersey-option ${theme.id === state.jerseyTheme ? 'active' : ''}" data-jersey-id="${theme.id}">
-                <span class="jersey-swatch" style="background:linear-gradient(145deg,${theme.start},${theme.end});border:2px solid ${theme.border};"></span>
+                <span class="jersey-mini-svg">${renderJerseySvg({ theme, number: '10', size: 34 })}</span>
                 <span>${theme.label}</span>
             </button>
         `).join('');
