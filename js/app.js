@@ -217,6 +217,7 @@ import {
         roomCurrentName: document.getElementById('roomCurrentName'),
         btnCopyRoomLink: document.getElementById('btnCopyRoomLink'),
         btnCopyReadOnlyLink: document.getElementById('btnCopyReadOnlyLink'),
+        btnForceSyncCloud: document.getElementById('btnForceSyncCloud'),
         inputRoomCode: document.getElementById('inputRoomCode'),
         btnJoinRoom: document.getElementById('btnJoinRoom'),
         btnRandomRoom: document.getElementById('btnRandomRoom'),
@@ -2289,17 +2290,29 @@ import {
 
     // Salas & Compartilhamento
     el.btnShareRoom.addEventListener('click', openRoomSheet);
+    el.btnForceSyncCloud.addEventListener('click', async () => {
+        if (!guardEditable()) return;
+        state.updatedAt = Date.now();
+        saveLocalState(currentRoomId, state);
+        const res = await cloudSync.pushNow(state, currentRoomId);
+        if (res?.ok) {
+            showToast('Escalação sincronizada na nuvem!');
+        } else {
+            showToast(res?.message || 'Erro ao sincronizar na nuvem');
+        }
+    });
+
     el.btnCopyRoomLink.addEventListener('click', async () => {
         if (!isReadOnly) {
             const pushed = await cloudSync.pushNow(state, currentRoomId);
-            if (!pushed?.ok) showToast('Aviso: não foi possível sincronizar na nuvem');
+            if (!pushed?.ok) showToast(pushed?.message || 'Aviso: não foi possível sincronizar na nuvem');
         }
         copyTextToClipboard(buildRoomShareUrl(currentRoomId, { readOnly: false }), 'Link de edição copiado!');
     });
     el.btnCopyReadOnlyLink.addEventListener('click', async () => {
         if (!isReadOnly) {
             const pushed = await cloudSync.pushNow(state, currentRoomId);
-            if (!pushed?.ok) showToast('Aviso: não foi possível sincronizar na nuvem');
+            if (!pushed?.ok) showToast(pushed?.message || 'Aviso: não foi possível sincronizar na nuvem');
         }
         copyTextToClipboard(buildRoomShareUrl(currentRoomId, { readOnly: true }), 'Link somente leitura copiado!');
     });
@@ -2653,6 +2666,7 @@ import {
         el.btnAutoMixed.style.display = 'none';
         el.tacticSideDock.style.display = 'none';
         el.btnNewTeam.style.display = 'none';
+        el.btnForceSyncCloud.style.display = 'none';
         el.btnAddReserve.style.display = 'none';
         el.btnImportJson.style.display = 'none';
         el.btnResetDefault.style.display = 'none';

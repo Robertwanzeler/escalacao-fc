@@ -16,8 +16,18 @@ export function createCloudSync({ getLocalState, onRemoteState, onStatus, onRead
     let profileUnsubscribe = null;
     let cloudReady = false;
     let initPromise = null;
+    let lastError = null;
     let debounceTimer = null;
     let currentRoomId = 'time_principal';
+
+    function formatFirebaseError(err) {
+        const code = err?.code || '';
+        if (code === 'permission-denied') return 'Permissão negada nas regras do Firestore';
+        if (code === 'unavailable') return 'Sem internet ou Firestore indisponível';
+        if (code === 'unauthenticated') return 'Falha na autenticação anônima do Firebase';
+        if (code) return `Erro Firebase (${code})`;
+        return err?.message ? `Erro: ${String(err.message).slice(0, 48)}` : 'Erro de conexão com a nuvem';
+    }
 
     function emitStatus(mode, text) {
         if (typeof onStatus === 'function') onStatus(mode, text);
@@ -64,7 +74,8 @@ export function createCloudSync({ getLocalState, onRemoteState, onStatus, onRead
                     }
                 }
             },
-            () => {
+            (err) => {
+                lastError = formatFirebaseError(err);
                 emitStatus('', 'Salvo local');
             }
         );
@@ -109,6 +120,7 @@ export function createCloudSync({ getLocalState, onRemoteState, onStatus, onRead
                 return true;
             } catch (err) {
                 console.warn('[Escalação FC Firebase] init falhou:', err);
+                lastError = formatFirebaseError(err);
                 cloudReady = false;
                 emitStatus('', 'Salvo local');
                 return false;
@@ -130,7 +142,7 @@ export function createCloudSync({ getLocalState, onRemoteState, onStatus, onRead
         const connected = await ensureConnected();
         if (!connected || !cloudDb || !fsMod) {
             emitStatus('', 'Salvo local');
-            return { ok: false };
+            return { ok: false, message: lastError || 'Firebase offline no momento' };
         }
         const targetRoom = sanitizeRoomId(roomId);
         const targetRef = fsMod.doc(cloudDb, 'escalacoes', targetRoom);
@@ -138,12 +150,14 @@ export function createCloudSync({ getLocalState, onRemoteState, onStatus, onRead
         try {
             const payload = JSON.parse(JSON.stringify(state));
             await fsMod.setDoc(targetRef, payload);
+            lastError = null;
             emitStatus('online', 'Online');
             return { ok: true };
         } catch (err) {
             console.warn('[Escalação FC Firebase] pushNow falhou:', err);
+            lastError = formatFirebaseError(err);
             emitStatus('', 'Salvo local');
-            return { ok: false, error: err };
+            return { ok: false, error: err, message: lastError };
         }
     }
 
@@ -366,6 +380,7 @@ export function createCloudSync({ getLocalState, onRemoteState, onStatus, onRead
         saveCloudProfile,
         logoutCloudProfile,
         shareTeamWithProfile,
-        removeSharedFromCloudProfile
+        removeSharedFromCloudProfile,
+        getLastError: () => lastError
     };
 }
