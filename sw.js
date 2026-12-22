@@ -1,4 +1,4 @@
-const CACHE_NAME = 'escalacao-fc-v16';
+const CACHE_NAME = 'escalacao-fc-v17';
 const ASSETS = [
     './',
     './index.html',

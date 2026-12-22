@@ -15,6 +15,7 @@ export function createCloudSync({ getLocalState, onRemoteState, onStatus, onRead
     let unsubscribe = null;
     let profileUnsubscribe = null;
     let cloudReady = false;
+    let initPromise = null;
     let debounceTimer = null;
     let currentRoomId = 'time_principal';
 
@@ -69,42 +70,59 @@ export function createCloudSync({ getLocalState, onRemoteState, onStatus, onRead
         );
     }
 
-    async function init(roomId) {
+    function init(roomId) {
         currentRoomId = sanitizeRoomId(roomId);
         if (!CUSTOM_FIREBASE_CONFIG || !CUSTOM_FIREBASE_CONFIG.apiKey) {
             emitStatus('online', 'Salvo local');
-            return;
+            return Promise.resolve(false);
         }
+
+        if (cloudReady) return Promise.resolve(true);
+        if (initPromise) return initPromise;
 
         emitStatus('syncing', 'Conectando...');
-        try {
-            const [appMod, authMod, firestoreMod] = await Promise.all([
-                import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
-                import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js'),
-                import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js')
-            ]);
+        initPromise = (async () => {
+            try {
+                const [appMod, authMod, firestoreMod] = await Promise.all([
+                    import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
+                    import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js'),
+                    import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js')
+                ]);
 
-            const app = appMod.getApps().length
-                ? appMod.getApps()[0]
-                : appMod.initializeApp(CUSTOM_FIREBASE_CONFIG);
+                const app = appMod.getApps().length
+                    ? appMod.getApps()[0]
+                    : appMod.initializeApp(CUSTOM_FIREBASE_CONFIG);
 
-            const auth = authMod.getAuth(app);
-            authModRef = authMod;
-            authRef = auth;
-            cloudDb = firestoreMod.getFirestore(app);
-            fsMod = firestoreMod;
+                const auth = authMod.getAuth(app);
+                authModRef = authMod;
+                authRef = auth;
+                cloudDb = firestoreMod.getFirestore(app);
+                fsMod = firestoreMod;
 
-            if (!auth.currentUser) {
-                await authMod.signInAnonymously(auth);
+                if (!auth.currentUser) {
+                    await authMod.signInAnonymously(auth);
+                }
+
+                cloudReady = true;
+                subscribeToRoom(currentRoomId);
+                if (typeof onReady === 'function') onReady();
+                return true;
+            } catch (err) {
+                console.warn('[Escalação FC Firebase] init falhou:', err);
+                cloudReady = false;
+                emitStatus('', 'Salvo local');
+                return false;
+            } finally {
+                initPromise = null;
             }
+        })();
 
-            cloudReady = true;
-            subscribeToRoom(currentRoomId);
-            if (typeof onReady === 'function') onReady();
-        } catch {
-            cloudReady = false;
-            emitStatus('', 'Salvo local');
-        }
+        return initPromise;
+    }
+
+    async function ensureConnected() {
+        if (cloudReady && cloudDb && fsMod) return true;
+        return init(currentRoomId);
     }
 
     function pushNow(state) {
@@ -145,7 +163,8 @@ export function createCloudSync({ getLocalState, onRemoteState, onStatus, onRead
     }
 
     async function signInWithGoogle() {
-        if (!authModRef || !authRef) {
+        const connected = await ensureConnected();
+        if (!connected || !authModRef || !authRef) {
             return { ok: false, message: 'Firebase offline no momento' };
         }
         try {
@@ -205,7 +224,8 @@ export function createCloudSync({ getLocalState, onRemoteState, onStatus, onRead
         if (cleanHandle.length < 2) {
             return { ok: false, message: 'Apelido deve ter ao menos 2 letras/números' };
         }
-        if (!cloudReady || !cloudDb || !fsMod) {
+        const connected = await ensureConnected();
+        if (!connected || !cloudDb || !fsMod) {
             return { ok: false, message: 'Sem conexão com a nuvem no momento' };
         }
         try {
@@ -235,7 +255,11 @@ export function createCloudSync({ getLocalState, onRemoteState, onStatus, onRead
             await fsMod.setDoc(profRef, payload);
             subscribeCloudProfile(cleanHandle, onRemoteProfile);
             return { ok: true, profile: payload, isNew: true };
-        } catch {
+        } catch (err) {
+            console.warn('[Escalação FC Firebase] loginCloudProfile falhou:', err);
+            if (err?.code === 'permission-denied') {
+                return { ok: false, message: 'Permissão negada no Firestore para /perfis' };
+            }
             return { ok: false, message: 'Erro ao acessar perfil na nuvem' };
         }
     }
@@ -266,7 +290,8 @@ export function createCloudSync({ getLocalState, onRemoteState, onStatus, onRead
         if (cleanTarget.length < 2) {
             return { ok: false, message: 'Digite um @apelido válido' };
         }
-        if (!cloudReady || !cloudDb || !fsMod) {
+        const connected = await ensureConnected();
+        if (!connected || !cloudDb || !fsMod) {
             return { ok: false, message: 'Sem conexão com a nuvem no momento' };
         }
         try {
