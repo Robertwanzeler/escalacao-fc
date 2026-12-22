@@ -27,6 +27,7 @@ import {
     getPlayerSkills,
     getPlayerStats,
     getRoomIdFromUrl,
+    getSampleState,
     getSkillDefs,
     getSlotPosition,
     getSortedRanking,
@@ -1829,7 +1830,7 @@ import {
             });
         } else if (newTeamDraft.base === 'default') {
             newState = sanitizeState({
-                ...getDefaultState(),
+                ...getSampleState(),
                 teamName: name,
                 modality: mod.id,
                 formation: mod.defaultFormation,
@@ -2595,15 +2596,15 @@ import {
     el.btnResetDefault.addEventListener('click', () => {
         if (!guardEditable()) return;
         openConfirm(
-            'Restaurar Elenco Padrão',
+            'Carregar Elenco de Exemplo',
             'Isso vai substituir o time atual pelos 11 titulares e 5 reservas de exemplo.',
             () => {
-                state = getDefaultState();
+                state = getSampleState();
                 drawSelection.clear();
                 syncDrawSelectionWithSquad();
                 persistState({ cloud: 'now' });
                 renderAll();
-                showToast('Elenco padrão restaurado');
+                showToast('Elenco de exemplo carregado');
             }
         );
     });

@@ -132,6 +132,23 @@ function makePlayerRecord({ name, number, isGk, isCaptain = false, positions, fa
 
 export function getDefaultState() {
     return {
+        teamName: 'Meu Time',
+        modality: '11',
+        formation: '4-3-3',
+        jerseyTheme: 'emerald',
+        pitchSurface: 'auto',
+        teamCrest: 'shield',
+        stats: {},
+        customPositions: {},
+        tacticArrows: [],
+        starters: Array(11).fill(null),
+        reserves: [],
+        updatedAt: 0
+    };
+}
+
+export function getSampleState() {
+    return {
         teamName: 'Resenha FC',
         modality: '11',
         formation: '4-3-3',

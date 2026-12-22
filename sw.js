@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tatica-fc-v21';
+const CACHE_NAME = 'tatica-fc-v22';
 const ASSETS = [
     './',
     './index.html',
