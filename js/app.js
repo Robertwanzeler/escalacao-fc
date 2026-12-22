@@ -33,6 +33,7 @@ import {
     getSortedRanking,
     isNaturalGoalkeeper,
     isReadOnlyFromUrl,
+    loadLegacyBackupState,
     loadLocalState,
     normalizePositions,
     normalizeSkills,
@@ -82,6 +83,10 @@ import {
         teamCrestBadge: document.getElementById('teamCrestBadge'),
         teamNameInput: document.getElementById('teamNameInput'),
         readOnlyBanner: document.getElementById('readOnlyBanner'),
+        legacyRecoveryBanner: document.getElementById('legacyRecoveryBanner'),
+        legacyBannerText: document.getElementById('legacyBannerText'),
+        btnBannerRecoverLegacy: document.getElementById('btnBannerRecoverLegacy'),
+        btnDismissLegacyBanner: document.getElementById('btnDismissLegacyBanner'),
         statusDot: document.getElementById('statusDot'),
         statusText: document.getElementById('statusText'),
         btnRoomChip: document.getElementById('btnRoomChip'),
@@ -147,6 +152,7 @@ import {
         btnExportJson: document.getElementById('btnExportJson'),
         btnImportJson: document.getElementById('btnImportJson'),
         inputImportJson: document.getElementById('inputImportJson'),
+        btnRecoverLegacy: document.getElementById('btnRecoverLegacy'),
         btnResetDefault: document.getElementById('btnResetDefault'),
         btnClearAll: document.getElementById('btnClearAll'),
 
@@ -2592,6 +2598,35 @@ import {
         }
     });
 
+    async function recoverLegacyLineup() {
+        if (!guardEditable()) return;
+        const legacy = loadLegacyBackupState();
+        if (!legacy) {
+            showToast('Nenhuma escalação antiga encontrada neste aparelho');
+            return;
+        }
+        state = { ...legacy, updatedAt: Date.now() };
+        saveLocalState(currentRoomId, state);
+        userProfile = ensureRoomInProfile(userProfile, currentRoomId, state.teamName);
+        if (userProfile.handle) cloudSync.saveCloudProfile(userProfile);
+        drawSelection.clear();
+        syncDrawSelectionWithSquad();
+        renderAll();
+        el.legacyRecoveryBanner.style.display = 'none';
+        const pushed = await cloudSync.pushNow(state, currentRoomId);
+        if (pushed?.ok) {
+            showToast(`"${state.teamName}" recuperado e salvo na nuvem!`);
+        } else {
+            showToast(`"${state.teamName}" recuperado localmente!`);
+        }
+    }
+
+    el.btnRecoverLegacy.addEventListener('click', recoverLegacyLineup);
+    el.btnBannerRecoverLegacy.addEventListener('click', recoverLegacyLineup);
+    el.btnDismissLegacyBanner.addEventListener('click', () => {
+        el.legacyRecoveryBanner.style.display = 'none';
+    });
+
     // Restaurar / Limpar
     el.btnResetDefault.addEventListener('click', () => {
         if (!guardEditable()) return;
@@ -2670,6 +2705,7 @@ import {
         el.btnForceSyncCloud.style.display = 'none';
         el.btnAddReserve.style.display = 'none';
         el.btnImportJson.style.display = 'none';
+        el.btnRecoverLegacy.style.display = 'none';
         el.btnResetDefault.style.display = 'none';
         el.btnClearAll.style.display = 'none';
         el.btnAddPresence.style.display = 'none';
@@ -2678,5 +2714,14 @@ import {
 
     syncDrawSelectionWithSquad();
     renderAll();
+
+    if (!isReadOnly) {
+        const legacy = loadLegacyBackupState();
+        if (legacy && legacy.teamName && legacy.teamName !== state.teamName) {
+            el.legacyBannerText.textContent = `Escalação antiga encontrada: ${legacy.teamName}`;
+            el.legacyRecoveryBanner.style.display = 'flex';
+        }
+    }
+
     cloudSync.init(currentRoomId);
 })();

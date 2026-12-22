@@ -102,6 +102,14 @@
             <span>Modo Somente Leitura (Visualização)</span>
         </div>
 
+        <div id="legacyRecoveryBanner" class="legacy-banner" style="display:none;">
+            <span id="legacyBannerText">Escalação antiga encontrada!</span>
+            <div style="display:flex;gap:6px;align-items:center;">
+                <button type="button" id="btnBannerRecoverLegacy" class="btn-mini active">Recuperar</button>
+                <button type="button" id="btnDismissLegacyBanner" class="btn-mini">×</button>
+            </div>
+        </div>
+
         <!-- CONTEÚDO DAS ABAS -->
         <main class="app-main">
             <!-- ABA 1: CAMPO -->
@@ -285,6 +293,10 @@
                         <button type="button" id="btnImportJson" class="btn-outline-muted">Importar JSON</button>
                         <input type="file" id="inputImportJson" accept="application/json,.json" hidden>
                     </div>
+
+                    <button type="button" id="btnRecoverLegacy" class="btn-outline-muted" style="width:100%;">
+                        🔄 Recuperar Escalação Antiga (deste aparelho)
+                    </button>
 
                     <div class="danger-zone">
                         <button type="button" id="btnResetDefault" class="btn-outline-muted">Carregar Exemplo</button>

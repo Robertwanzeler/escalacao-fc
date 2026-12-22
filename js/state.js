@@ -516,3 +516,35 @@ export function saveLocalState(roomId, state) {
         // Ignora erro de quota ou WebView restrita
     }
 }
+
+export function loadLegacyBackupState() {
+    const candidates = [];
+    if (typeof localStorage !== 'undefined') {
+        try {
+            const raw = localStorage.getItem(LEGACY_LOCAL_STORAGE_KEY);
+            if (raw) candidates.push(raw);
+        } catch {
+            // Ignora
+        }
+    }
+    if (typeof sessionStorage !== 'undefined') {
+        try {
+            const rawSess = sessionStorage.getItem('escalacao_fc_session_v2');
+            if (rawSess) candidates.push(rawSess);
+        } catch {
+            // Ignora
+        }
+    }
+
+    for (const raw of candidates) {
+        try {
+            const parsed = JSON.parse(raw);
+            const sanitized = sanitizeState(parsed);
+            const count = sanitized.starters.filter(Boolean).length + sanitized.reserves.length;
+            if (count > 0) return sanitized;
+        } catch {
+            // Ignora JSON inválido
+        }
+    }
+    return null;
+}
