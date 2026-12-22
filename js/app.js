@@ -443,6 +443,13 @@ import {
     }
 
     function renderTacticOverlay() {
+        const markerDef = `
+            <defs>
+                <marker id="tacticArrowHead" markerWidth="4" markerHeight="4" refX="2.8" refY="2" orient="auto">
+                    <polygon points="0 0, 4 2, 0 4" fill="#fbbf24"/>
+                </marker>
+            </defs>
+        `;
         const linesHtml = (state.tacticArrows || []).map(a => `
             <line x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}"
                   stroke="${a.color || '#fbbf24'}" stroke-width="1.2"
