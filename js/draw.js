@@ -1,4 +1,12 @@
-import { calcPlayerAvg, getActiveModality, getActiveSlots, getPlayerSkills } from './state.js';
+import { mapSlotRoleToPosition } from './config.js';
+import {
+    calcPlayerAvg,
+    getActiveModality,
+    getActiveSlots,
+    getPlayerSkills,
+    isNaturalGoalkeeper,
+    normalizePositions
+} from './state.js';
 
 // =========================================================================
 // SORTEIO EQUILIBRADO DE TIMES (TIME A vs TIME B) & MELHOR TIME
@@ -129,114 +137,148 @@ export function formatDrawForWhatsApp(result, teamName = 'Pelada') {
     ].join('\n');
 }
 
-function mapSlotToCategory(role) {
-    if (role === 'GOL') return 'GOL';
-    if (['ZAG', 'LE', 'LD', 'FIX', 'ALA'].includes(role)) return 'DEF';
-    if (['ATA', 'PE', 'PD', 'PIV'].includes(role)) return 'ATA';
+function mapPositionToPrefRole(pos) {
+    if (pos === 'GOL') return 'GOL';
+    if (pos === 'ZAG' || pos === 'LAT') return 'DEF';
+    if (pos === 'ATA') return 'ATA';
     return 'MEI';
 }
 
-/**
- * Escala automaticamente os melhores jogadores disponíveis para a modalidade e formação atuais.
- * Preserva todos os jogadores (não escolhidos vão para o banco de reservas).
- */
-export function autoPickBestLineup(state) {
-    const mod = getActiveModality(state);
-    const slots = getActiveSlots(state);
-    const activeCount = mod.count;
-
-    // Reúne todos os jogadores únicos (titulares + reservas)
+function collectSquadPool(state, slots) {
     const pool = [];
     (state.starters || []).forEach((p, idx) => {
         if (!p || !p.name) return;
-        const origRole = idx === 0 ? 'GOL' : mapSlotToCategory(slots[idx]?.role || 'MEI');
+        const slotRole = slots[idx]?.role || 'MEI';
+        const naturalGk = idx === 0 ? true : isNaturalGoalkeeper(p);
+        const positions = normalizePositions(p.positions, naturalGk, slotRole);
+        const skillsOutfield = getPlayerSkills(p, false);
+        const skillsGk = getPlayerSkills(p, true);
         pool.push({
+            poolIdx: pool.length,
             id: `s-${idx}-${Date.now()}`,
             name: p.name,
             number: p.number || (idx + 1),
-            isGk: Boolean(p.isGk || idx === 0),
-            prefRole: origRole,
+            naturalGk,
+            positions,
+            fromReserve: false,
             isCaptain: Boolean(p.isCaptain),
-            skillsOutfield: getPlayerSkills(p, false),
-            skillsGk: getPlayerSkills(p, true)
+            skillsOutfield,
+            skillsGk,
+            outAvg: calcPlayerAvg({ name: p.name, skillsOutfield }, false),
+            gkAvg: calcPlayerAvg({ name: p.name, skillsGk }, true)
         });
     });
 
     (state.reserves || []).forEach((r, idx) => {
         if (!r || !r.name) return;
         const prefRole = ['GOL', 'DEF', 'MEI', 'ATA'].includes(r.prefRole) ? r.prefRole : 'MEI';
+        const naturalGk = isNaturalGoalkeeper(r);
+        const positions = normalizePositions(r.positions, naturalGk, prefRole);
+        const skillsOutfield = getPlayerSkills(r, false);
+        const skillsGk = getPlayerSkills(r, true);
         pool.push({
+            poolIdx: pool.length,
             id: r.id || `r-${idx}-${Date.now()}`,
             name: r.name,
             number: r.number || (12 + idx),
-            isGk: prefRole === 'GOL',
-            prefRole,
+            naturalGk,
+            positions,
+            fromReserve: true,
             isCaptain: false,
-            skillsOutfield: getPlayerSkills(r, false),
-            skillsGk: getPlayerSkills(r, true)
+            skillsOutfield,
+            skillsGk,
+            outAvg: calcPlayerAvg({ name: r.name, skillsOutfield }, false),
+            gkAvg: calcPlayerAvg({ name: r.name, skillsGk }, true)
         });
     });
 
+    return pool;
+}
+
+function pickLineupByStrategy(state, mode = 'best') {
+    const mod = getActiveModality(state);
+    const slots = getActiveSlots(state);
+    const activeCount = mod.count;
+    const pool = collectSquadPool(state, slots);
     if (pool.length === 0) return state;
 
     const chosen = new Set();
     const newStarters = Array(11).fill(null);
 
-    // 1. Slot 0 (Goleiro): prioriza quem já é GOL, depois maior média de goleiro
-    let bestGkIdx = -1;
-    let bestGkScore = -1;
-    pool.forEach((p, idx) => {
-        const gkAvg = calcPlayerAvg(p, true);
-        const score = gkAvg + (p.isGk || p.prefRole === 'GOL' ? 5 : 0);
-        if (score > bestGkScore) {
-            bestGkScore = score;
-            bestGkIdx = idx;
+    // 1. Slot 0 (GOL): escolhe exatamente 1 goleiro; outros goleiros ficam fora da linha
+    const gks = pool.filter(p => p.naturalGk);
+    let pickedGk = null;
+    if (gks.length > 0) {
+        if (mode === 'mixed' && gks.length > 1) {
+            const reserveGks = gks.filter(g => g.fromReserve);
+            const gkPool = reserveGks.length > 0 ? reserveGks : gks;
+            pickedGk = gkPool[Math.floor(Math.random() * gkPool.length)];
+        } else {
+            pickedGk = [...gks].sort((a, b) => b.gkAvg - a.gkAvg)[0];
         }
-    });
+    } else {
+        pickedGk = [...pool].sort((a, b) => b.gkAvg - a.gkAvg)[0];
+    }
 
-    if (bestGkIdx >= 0) {
-        const gk = pool[bestGkIdx];
-        chosen.add(bestGkIdx);
+    if (pickedGk) {
+        chosen.add(pickedGk.poolIdx);
         newStarters[0] = {
-            name: gk.name,
-            number: gk.number,
+            name: pickedGk.name,
+            number: pickedGk.number,
             isGk: true,
-            isCaptain: gk.isCaptain,
-            skillsOutfield: gk.skillsOutfield,
-            skillsGk: gk.skillsGk
+            isCaptain: pickedGk.isCaptain,
+            positions: ['GOL'],
+            skillsOutfield: pickedGk.skillsOutfield,
+            skillsGk: pickedGk.skillsGk
         };
     }
 
-    // 2. Slots de linha (1 .. activeCount - 1)
-    for (let sIdx = 1; sIdx < activeCount; sIdx++) {
-        const slotCat = mapSlotToCategory(slots[sIdx]?.role || 'MEI');
-        let bestIdx = -1;
-        let bestScore = -1;
-
-        pool.forEach((p, idx) => {
-            if (chosen.has(idx)) return;
-            const outAvg = calcPlayerAvg(p, false);
-            const roleBonus = p.prefRole === slotCat ? 0.35 : (p.isGk ? -1.5 : 0);
-            const score = outAvg + roleBonus;
-            if (score > bestScore) {
-                bestScore = score;
-                bestIdx = idx;
-            }
+    // 2. Slots de linha (1 .. activeCount - 1): apenas jogadores de linha (nunca outro goleiro)
+    const linePool = pool.filter(p => !chosen.has(p.poolIdx) && !p.naturalGk);
+    const specificityOrder = { VOL: 1, LAT: 2, ZAG: 3, ATA: 4, MEI: 5 };
+    const slotOrder = Array.from({ length: Math.max(0, activeCount - 1) }, (_, i) => i + 1)
+        .sort((a, b) => {
+            const pa = mapSlotRoleToPosition(slots[a]?.role);
+            const pb = mapSlotRoleToPosition(slots[b]?.role);
+            return (specificityOrder[pa] || 9) - (specificityOrder[pb] || 9);
         });
 
-        if (bestIdx >= 0) {
-            const picked = pool[bestIdx];
-            chosen.add(bestIdx);
+    slotOrder.forEach((sIdx) => {
+        const availableLine = linePool.filter(p => !chosen.has(p.poolIdx));
+        if (availableLine.length === 0) return;
+
+        const targetPos = mapSlotRoleToPosition(slots[sIdx]?.role || 'MEI');
+        const matching = availableLine.filter(p => p.positions.includes(targetPos));
+        const candidates = matching.length > 0 ? matching : availableLine;
+
+        let picked;
+        if (mode === 'best') {
+            picked = [...candidates].sort((a, b) => {
+                if (b.outAvg !== a.outAvg) return b.outAvg - a.outAvg;
+                return a.positions.length - b.positions.length;
+            })[0];
+        } else {
+            // Modo mesclado: dá prioridade a reservas da posição e mistura notas fortes/médias
+            picked = [...candidates].sort((a, b) => {
+                const scoreA = a.outAvg + (a.fromReserve ? 0.65 : 0) + (Math.random() - 0.5) * 1.4;
+                const scoreB = b.outAvg + (b.fromReserve ? 0.65 : 0) + (Math.random() - 0.5) * 1.4;
+                return scoreB - scoreA;
+            })[0];
+        }
+
+        if (picked) {
+            chosen.add(picked.poolIdx);
             newStarters[sIdx] = {
                 name: picked.name,
                 number: picked.number,
                 isGk: false,
                 isCaptain: picked.isCaptain,
+                positions: picked.positions,
                 skillsOutfield: picked.skillsOutfield,
                 skillsGk: picked.skillsGk
             };
         }
-    }
+    });
 
     // Garante no máximo 1 capitão nos titulares
     let hasCap = false;
@@ -248,16 +290,17 @@ export function autoPickBestLineup(state) {
         }
     });
 
-    // 3. Todos os demais vão para reservas
+    // 3. Não escolhidos (incluindo goleiros extras) vão para o banco de reservas
     const newReserves = pool
-        .filter((_, idx) => !chosen.has(idx))
+        .filter(p => !chosen.has(p.poolIdx))
         .map((p, i) => ({
             id: p.id || `res-${Date.now()}-${i}`,
             name: p.name,
             number: p.number,
-            prefRole: p.prefRole || (p.isGk ? 'GOL' : 'MEI'),
-            isGk: p.prefRole === 'GOL',
+            prefRole: p.naturalGk ? 'GOL' : mapPositionToPrefRole(p.positions[0]),
+            isGk: p.naturalGk,
             isCaptain: false,
+            positions: p.positions,
             skillsOutfield: p.skillsOutfield,
             skillsGk: p.skillsGk
         }));
@@ -270,176 +313,16 @@ export function autoPickBestLineup(state) {
 }
 
 /**
+ * Escala automaticamente os melhores jogadores disponíveis para a modalidade e formação atuais.
+ */
+export function autoPickBestLineup(state) {
+    return pickLineupByStrategy(state, 'best');
+}
+
+/**
  * Escala automaticamente um time mesclado (força intermediária),
- * promovendo jogadores vindos do banco de reservas e combinando com titulares.
+ * promovendo jogadores vindos do banco de reservas e respeitando posições.
  */
 export function autoPickMixedLineup(state) {
-    const mod = getActiveModality(state);
-    const slots = getActiveSlots(state);
-    const activeCount = mod.count;
-
-    const pool = [];
-    (state.starters || []).forEach((p, idx) => {
-        if (!p || !p.name) return;
-        const origRole = idx === 0 ? 'GOL' : mapSlotToCategory(slots[idx]?.role || 'MEI');
-        pool.push({
-            id: `s-${idx}-${Date.now()}`,
-            name: p.name,
-            number: p.number || (idx + 1),
-            isGk: Boolean(p.isGk || idx === 0),
-            prefRole: origRole,
-            fromReserve: false,
-            isCaptain: Boolean(p.isCaptain),
-            skillsOutfield: getPlayerSkills(p, false),
-            skillsGk: getPlayerSkills(p, true)
-        });
-    });
-
-    (state.reserves || []).forEach((r, idx) => {
-        if (!r || !r.name) return;
-        const prefRole = ['GOL', 'DEF', 'MEI', 'ATA'].includes(r.prefRole) ? r.prefRole : 'MEI';
-        pool.push({
-            id: r.id || `r-${idx}-${Date.now()}`,
-            name: r.name,
-            number: r.number || (12 + idx),
-            isGk: prefRole === 'GOL',
-            prefRole,
-            fromReserve: true,
-            isCaptain: false,
-            skillsOutfield: getPlayerSkills(r, false),
-            skillsGk: getPlayerSkills(r, true)
-        });
-    });
-
-    if (pool.length === 0) return state;
-
-    const chosen = new Set();
-    const newStarters = Array(11).fill(null);
-
-    // 1. Goleiro (slot 0): alterna/promove goleiro reserva quando houver mais de um goleiro
-    const gks = pool
-        .map((p, idx) => ({ p, idx, avg: calcPlayerAvg(p, true) }))
-        .filter(item => item.p.isGk || item.p.prefRole === 'GOL');
-
-    let pickedGk = null;
-    if (gks.length > 1) {
-        const reserveGks = gks.filter(g => g.p.fromReserve);
-        const gkPool = reserveGks.length > 0 ? reserveGks : gks;
-        pickedGk = gkPool[Math.floor(Math.random() * gkPool.length)];
-    } else if (gks.length === 1) {
-        pickedGk = gks[0];
-    } else {
-        // Fallback se não houver goleiro cadastrado
-        const sortedByGk = pool
-            .map((p, idx) => ({ p, idx, avg: calcPlayerAvg(p, true) }))
-            .sort((a, b) => b.avg - a.avg);
-        pickedGk = sortedByGk[0];
-    }
-
-    if (pickedGk) {
-        chosen.add(pickedGk.idx);
-        newStarters[0] = {
-            name: pickedGk.p.name,
-            number: pickedGk.p.number,
-            isGk: true,
-            isCaptain: pickedGk.p.isCaptain,
-            skillsOutfield: pickedGk.p.skillsOutfield,
-            skillsGk: pickedGk.p.skillsGk
-        };
-    }
-
-    // 2. Jogadores de linha: prioriza promover reservas de linha e mantém goleiros extras no banco
-    const neededOutfield = Math.max(0, activeCount - 1);
-    const available = pool
-        .map((p, idx) => ({ p, idx, avg: calcPlayerAvg(p, false) }))
-        .filter(item => !chosen.has(item.idx));
-
-    const linePlayers = available.filter(item => !item.p.isGk && item.p.prefRole !== 'GOL');
-    const extraGks = available.filter(item => item.p.isGk || item.p.prefRole === 'GOL');
-
-    const reserveOutfield = linePlayers
-        .filter(item => item.p.fromReserve)
-        .sort(() => Math.random() - 0.5);
-
-    const starterOutfield = linePlayers
-        .filter(item => !item.p.fromReserve)
-        .sort((a, b) => (b.avg + (Math.random() - 0.5) * 1.4) - (a.avg + (Math.random() - 0.5) * 1.4));
-
-    // Mescla: pega parte dos reservas de linha + metade alternada de fortes/médios
-    const selectedLine = [];
-    const maxFromReserve = Math.min(reserveOutfield.length, Math.max(1, Math.ceil(neededOutfield / 2)));
-    for (let i = 0; i < maxFromReserve && selectedLine.length < neededOutfield; i++) {
-        selectedLine.push(reserveOutfield[i]);
-    }
-
-    // Completa alternando entre topo e meio/base dos restantes de linha
-    const remaining = [
-        ...reserveOutfield.slice(maxFromReserve),
-        ...starterOutfield
-    ].sort((a, b) => b.avg - a.avg);
-
-    let left = 0;
-    let right = remaining.length - 1;
-    let pickTop = true;
-    while (selectedLine.length < neededOutfield && left <= right) {
-        if (pickTop) {
-            selectedLine.push(remaining[left++]);
-        } else {
-            selectedLine.push(remaining[right--]);
-        }
-        pickTop = !pickTop;
-    }
-
-    // Só usa goleiros sobressalentes se realmente faltarem jogadores de linha
-    for (let i = 0; i < extraGks.length && selectedLine.length < neededOutfield; i++) {
-        selectedLine.push(extraGks[i]);
-    }
-
-    // Aloca nos slots combinando melhor posição (DEF, MEI, ATA)
-    const remainingPicked = [...selectedLine];
-    for (let sIdx = 1; sIdx < activeCount; sIdx++) {
-        if (remainingPicked.length === 0) break;
-        const slotCat = mapSlotToCategory(slots[sIdx]?.role || 'MEI');
-        let matchIdx = remainingPicked.findIndex(item => item.p.prefRole === slotCat);
-        if (matchIdx === -1) matchIdx = 0;
-
-        const [picked] = remainingPicked.splice(matchIdx, 1);
-        chosen.add(picked.idx);
-        newStarters[sIdx] = {
-            name: picked.p.name,
-            number: picked.p.number,
-            isGk: false,
-            isCaptain: picked.p.isCaptain,
-            skillsOutfield: picked.p.skillsOutfield,
-            skillsGk: picked.p.skillsGk
-        };
-    }
-
-    let hasCap = false;
-    newStarters.forEach((p) => {
-        if (!p) return;
-        if (p.isCaptain) {
-            if (hasCap) p.isCaptain = false;
-            else hasCap = true;
-        }
-    });
-
-    const newReserves = pool
-        .filter((_, idx) => !chosen.has(idx))
-        .map((p, i) => ({
-            id: p.id || `res-${Date.now()}-${i}`,
-            name: p.name,
-            number: p.number,
-            prefRole: p.prefRole || (p.isGk ? 'GOL' : 'MEI'),
-            isGk: p.prefRole === 'GOL',
-            isCaptain: false,
-            skillsOutfield: p.skillsOutfield,
-            skillsGk: p.skillsGk
-        }));
-
-    return {
-        ...state,
-        starters: newStarters,
-        reserves: newReserves
-    };
+    return pickLineupByStrategy(state, 'mixed');
 }

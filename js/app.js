@@ -18,8 +18,10 @@ import {
     getSkillDefs,
     getSlotPosition,
     getSortedRanking,
+    isNaturalGoalkeeper,
     isReadOnlyFromUrl,
     loadLocalState,
+    normalizePositions,
     normalizeSkills,
     recordPlayerStat,
     resolvePitchSurface,
@@ -414,8 +416,9 @@ import {
         }
 
         el.reservesList.innerHTML = state.reserves.map((res, idx) => {
-            const isGk = res.prefRole === 'GOL';
+            const isGk = isNaturalGoalkeeper(res);
             const avg = calcPlayerAvg(res, isGk).toFixed(1);
+            const posLabel = normalizePositions(res.positions, isGk, res.prefRole).join(' / ');
             return `
                 <div class="player-card">
                     <div class="card-top">
@@ -423,8 +426,8 @@ import {
                         <div class="card-info">
                             <div class="card-name">${escapeHtml(res.name)}</div>
                             <div class="card-sub">
-                                <span class="role-chip ${isGk ? 'is-gk' : ''}">${res.prefRole}</span>
-                                <span>${isGk ? 'Métricas de Goleiro' : 'Jogador de Linha'}</span>
+                                <span class="role-chip ${isGk ? 'is-gk' : ''}">${escapeHtml(posLabel)}</span>
+                                <span>${isGk ? 'Goleiro' : 'Jogador de Linha'}</span>
                             </div>
                         </div>
                         <div class="card-avg">${starIconSvg(13)} ${avg}</div>
@@ -444,9 +447,9 @@ import {
         return `
             <div class="skills-grid">
                 ${defs.map(s => {
-                    const val = skills[s.key];
-                    const pct = (val / 5) * 100;
-                    return `
+            const val = skills[s.key];
+            const pct = (val / 5) * 100;
+            return `
                         <div class="skill-mini">
                             <div class="skill-mini-head">
                                 <span>${s.label}</span>
@@ -457,7 +460,7 @@ import {
                             </div>
                         </div>
                     `;
-                }).join('')}
+        }).join('')}
             </div>
         `;
     }
@@ -489,6 +492,7 @@ import {
             }
 
             const avg = calcPlayerAvg(p, isGk).toFixed(1);
+            const posList = normalizePositions(p.positions, isGk, slot.role).join(' / ');
             return `
                 <div class="player-card" data-starter-index="${idx}" style="cursor:pointer;">
                     <div class="card-top">
@@ -498,7 +502,7 @@ import {
                             <div class="card-sub">
                                 <span class="role-chip ${isGk ? 'is-gk' : ''}">${slot.role}</span>
                                 ${p.isCaptain ? '<span class="captain-chip">CAP</span>' : ''}
-                                <span>${slot.label}</span>
+                                <span>${escapeHtml(posList)}</span>
                             </div>
                         </div>
                         <div class="card-avg">${starIconSvg(13)} ${avg}</div>
@@ -512,8 +516,9 @@ import {
             el.squadReservesList.innerHTML = `<div class="empty-box">Nenhum reserva cadastrado.</div>`;
         } else {
             el.squadReservesList.innerHTML = state.reserves.map((res, idx) => {
-                const isGk = res.prefRole === 'GOL';
+                const isGk = isNaturalGoalkeeper(res);
                 const avg = calcPlayerAvg(res, isGk).toFixed(1);
+                const posList = normalizePositions(res.positions, isGk, res.prefRole).join(' / ');
                 return `
                     <div class="player-card" data-edit-reserve="${idx}" style="cursor:pointer;">
                         <div class="card-top">
@@ -521,7 +526,7 @@ import {
                             <div class="card-info">
                                 <div class="card-name">${escapeHtml(res.name)}</div>
                                 <div class="card-sub">
-                                    <span class="role-chip ${isGk ? 'is-gk' : ''}">${res.prefRole}</span>
+                                    <span class="role-chip ${isGk ? 'is-gk' : ''}">${escapeHtml(posList)}</span>
                                     <span>Banco de Reservas</span>
                                 </div>
                             </div>
@@ -737,25 +742,37 @@ import {
 
     function updateRoleButtons() {
         if (!editingContext) return;
+        const selected = editingContext.draftPositions || [];
         el.roleSelector.querySelectorAll('.role-opt').forEach(btn => {
             const role = btn.dataset.role;
-            const active = role === editingContext.draftRole;
+            const active = selected.includes(role);
             btn.classList.toggle('active', active);
             btn.classList.toggle('is-gk', active && role === 'GOL');
         });
+    }
+
+    function mapPosToReserveRole(pos) {
+        if (pos === 'GOL') return 'GOL';
+        if (pos === 'ZAG' || pos === 'LAT') return 'DEF';
+        if (pos === 'ATA') return 'ATA';
+        return 'MEI';
     }
 
     function openStarterEditor(index) {
         if (!guardEditable()) return;
         const slot = getActiveSlots(state)[index];
         const player = state.starters[index];
-        const isGk = index === 0;
+        const naturalGk = player ? isNaturalGoalkeeper(player) : (index === 0);
+        const draftPositions = player
+            ? normalizePositions(player.positions, naturalGk, slot.role)
+            : normalizePositions(null, index === 0, slot.role);
 
         editingContext = {
             type: 'starter',
             index,
-            isGk,
+            isGk: draftPositions.includes('GOL'),
             draftRole: slot.role,
+            draftPositions,
             draftSkillsOutfield: player ? getPlayerSkills(player, false) : createDefaultSkills(false, 3),
             draftSkillsGk: player ? getPlayerSkills(player, true) : createDefaultSkills(true, 3)
         };
@@ -766,11 +783,12 @@ import {
         el.inputPlayerNumber.value = player ? (player.number || (index + 1)) : (index + 1);
         el.captainToggleRow.style.display = 'flex';
         el.inputIsCaptain.checked = Boolean(player && player.isCaptain);
-        el.reserveRoleGroup.style.display = 'none';
+        el.reserveRoleGroup.style.display = 'flex';
         el.btnRemovePlayer.style.display = player ? 'block' : 'none';
         el.btnRemovePlayer.textContent = 'Tirar do Campo';
         el.btnSwapFromStarter.style.display = state.reserves.length > 0 ? 'block' : 'none';
 
+        updateRoleButtons();
         renderSkillsEditor();
         showSheet(el.playerSheet);
     }
@@ -780,13 +798,17 @@ import {
         const isNew = index === null || index === undefined;
         const res = isNew ? null : state.reserves[index];
         const prefRole = res ? res.prefRole : 'MEI';
-        const isGk = prefRole === 'GOL';
+        const naturalGk = res ? isNaturalGoalkeeper(res) : false;
+        const draftPositions = res
+            ? normalizePositions(res.positions, naturalGk, prefRole)
+            : normalizePositions(null, false, 'MEI');
 
         editingContext = {
             type: isNew ? 'new-reserve' : 'reserve',
             index: isNew ? -1 : index,
-            isGk,
+            isGk: draftPositions.includes('GOL'),
             draftRole: prefRole,
+            draftPositions,
             draftSkillsOutfield: res ? getPlayerSkills(res, false) : createDefaultSkills(false, 3),
             draftSkillsGk: res ? getPlayerSkills(res, true) : createDefaultSkills(true, 3)
         };
@@ -818,9 +840,10 @@ import {
 
         const numRaw = parseInt(el.inputPlayerNumber.value, 10);
         const number = (numRaw >= 1 && numRaw <= 99) ? numRaw : 10;
+        const positions = [...(editingContext.draftPositions || ['MEI'])];
+        const isGkPos = positions.includes('GOL');
 
         if (editingContext.type === 'starter') {
-            const isGk = editingContext.index === 0;
             const isCaptain = Boolean(el.inputIsCaptain.checked);
             if (isCaptain) {
                 state.starters.forEach((p, idx) => {
@@ -830,23 +853,24 @@ import {
             state.starters[editingContext.index] = {
                 name,
                 number,
-                isGk,
+                isGk: isGkPos || editingContext.index === 0,
                 isCaptain,
+                positions,
                 skillsOutfield: normalizeSkills(editingContext.draftSkillsOutfield, false),
                 skillsGk: normalizeSkills(editingContext.draftSkillsGk, true)
             };
             showToast(`${name} salvo no campo!`);
         } else {
-            const prefRole = editingContext.draftRole || 'MEI';
-            const isGk = prefRole === 'GOL';
+            const prefRole = mapPosToReserveRole(positions[0]);
             const existing = editingContext.type === 'reserve' ? state.reserves[editingContext.index] : null;
             const record = {
                 id: existing ? existing.id : ('res-' + Date.now()),
                 name,
                 number,
                 prefRole,
-                isGk,
+                isGk: isGkPos,
                 isCaptain: false,
+                positions,
                 skillsOutfield: normalizeSkills(editingContext.draftSkillsOutfield, false),
                 skillsGk: normalizeSkills(editingContext.draftSkillsGk, true)
             };
@@ -1371,13 +1395,31 @@ import {
         if (card) openReserveEditor(Number(card.dataset.editReserve));
     });
 
-    // Alternar posição do reserva (preservando notas de linha e goleiro!)
+    // Alternar posição (GOL exclusivo; linha permite marcar várias)
     el.roleSelector.addEventListener('click', (e) => {
         const btn = e.target.closest('.role-opt');
         if (!btn || !editingContext) return;
-        const newRole = btn.dataset.role;
-        editingContext.draftRole = newRole;
-        editingContext.isGk = newRole === 'GOL';
+        const clicked = btn.dataset.role;
+
+        if (clicked === 'GOL') {
+            editingContext.draftPositions = ['GOL'];
+            editingContext.isGk = true;
+            editingContext.draftRole = 'GOL';
+        } else {
+            let current = (editingContext.draftPositions || []).filter(p => p !== 'GOL');
+            if (current.includes(clicked)) {
+                if (current.length > 1) {
+                    current = current.filter(p => p !== clicked);
+                }
+            } else {
+                current.push(clicked);
+            }
+            if (current.length === 0) current = [clicked];
+            editingContext.draftPositions = current;
+            editingContext.isGk = false;
+            editingContext.draftRole = mapPosToReserveRole(current[0]);
+        }
+
         updateRoleButtons();
         renderSkillsEditor();
     });
@@ -1760,7 +1802,7 @@ import {
     // PWA SERVICE WORKER & INICIALIZAÇÃO
     // =========================================================================
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker.register('./sw.js').catch(() => { });
     }
 
     if (isReadOnly) {

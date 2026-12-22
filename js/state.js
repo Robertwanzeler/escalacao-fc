@@ -7,7 +7,9 @@ import {
     MODALITIES,
     OUTFIELD_SKILLS,
     PITCH_SURFACES,
-    TEAM_CRESTS
+    PLAYER_POSITIONS,
+    TEAM_CRESTS,
+    mapSlotRoleToPosition
 } from './config.js';
 
 export function getSkillDefs(isGk) {
@@ -79,14 +81,44 @@ export function escapeHtml(str) {
         .replace(/'/g, '&#39;');
 }
 
-function makePlayerRecord({ name, number, isGk, isCaptain = false, skillsOutfield, skillsGk, skills }) {
+export function isNaturalGoalkeeper(player) {
+    if (!player) return false;
+    if (Array.isArray(player.positions) && player.positions.includes('GOL')) return true;
+    if (player.prefRole === 'GOL') return true;
+    if (player.isGk === true) return true;
+    // Resgate automático de goleiros que ficaram salvos em slots de linha (notas GK customizadas e linha no padrão 3.0)
+    const gkAvg = calcPlayerAvg(player, true);
+    const outAvg = calcPlayerAvg(player, false);
+    if (gkAvg > 3.01 && Math.abs(outAvg - 3) < 0.01) return true;
+    return false;
+}
+
+export function normalizePositions(positions, fallbackIsGk = false, fallbackRole = 'MEI') {
+    if (fallbackIsGk) return ['GOL'];
+    const validLine = PLAYER_POSITIONS.filter(p => p !== 'GOL');
+    if (Array.isArray(positions)) {
+        const filtered = [...new Set(positions.filter(p => validLine.includes(p)))];
+        if (filtered.length > 0) return filtered;
+    }
+    if (fallbackRole === 'DEF') return ['ZAG', 'LAT'];
+    if (fallbackRole === 'MEI') return ['VOL', 'MEI'];
+    if (fallbackRole === 'ATA') return ['ATA'];
+    const mapped = mapSlotRoleToPosition(fallbackRole);
+    return validLine.includes(mapped) ? [mapped] : ['MEI'];
+}
+
+function makePlayerRecord({ name, number, isGk, isCaptain = false, positions, fallbackRole = 'MEI', skillsOutfield, skillsGk, skills }) {
     const out = normalizeSkills(skillsOutfield || (!isGk ? skills : null), false);
     const gk = normalizeSkills(skillsGk || (isGk ? skills : null), true);
+    const temp = { name, isGk: Boolean(isGk), positions, skillsOutfield: out, skillsGk: gk };
+    const naturalGk = isNaturalGoalkeeper(temp);
+    const finalPositions = normalizePositions(positions, naturalGk, fallbackRole);
     return {
         name: String(name).slice(0, 24),
         number: number ? Number(number) : 10,
         isGk: Boolean(isGk),
         isCaptain: Boolean(isCaptain),
+        positions: finalPositions,
         skillsOutfield: out,
         skillsGk: gk
     };
@@ -104,24 +136,24 @@ export function getDefaultState() {
         customPositions: {},
         tacticArrows: [],
         starters: [
-            makePlayerRecord({ name: 'Alisson', number: 1, isGk: true, skillsGk: { ref: 5, ela: 5, man: 4, rep: 4, pos: 5, sai: 4 } }),
-            makePlayerRecord({ name: 'Guilherme', number: 6, isGk: false, skillsOutfield: { vel: 4, chu: 3, pas: 4, dri: 4, def: 4, fis: 3 } }),
-            makePlayerRecord({ name: 'Marquinhos', number: 4, isGk: false, isCaptain: true, skillsOutfield: { vel: 4, chu: 2, pas: 4, dri: 3, def: 5, fis: 4 } }),
-            makePlayerRecord({ name: 'Gabriel', number: 3, isGk: false, skillsOutfield: { vel: 3, chu: 2, pas: 3, dri: 2, def: 5, fis: 5 } }),
-            makePlayerRecord({ name: 'Danilo', number: 2, isGk: false, skillsOutfield: { vel: 4, chu: 3, pas: 4, dri: 3, def: 4, fis: 4 } }),
-            makePlayerRecord({ name: 'Paquetá', number: 8, isGk: false, skillsOutfield: { vel: 4, chu: 4, pas: 5, dri: 5, def: 3, fis: 4 } }),
-            makePlayerRecord({ name: 'Bruno G.', number: 5, isGk: false, skillsOutfield: { vel: 3, chu: 3, pas: 5, dri: 4, def: 4, fis: 5 } }),
-            makePlayerRecord({ name: 'Andreas', number: 10, isGk: false, skillsOutfield: { vel: 4, chu: 4, pas: 5, dri: 4, def: 3, fis: 3 } }),
-            makePlayerRecord({ name: 'Vini Jr', number: 7, isGk: false, skillsOutfield: { vel: 5, chu: 4, pas: 4, dri: 5, def: 2, fis: 4 } }),
-            makePlayerRecord({ name: 'Pedro', number: 9, isGk: false, skillsOutfield: { vel: 3, chu: 5, pas: 4, dri: 4, def: 2, fis: 4 } }),
-            makePlayerRecord({ name: 'Raphinha', number: 11, isGk: false, skillsOutfield: { vel: 5, chu: 4, pas: 4, dri: 5, def: 3, fis: 4 } })
+            makePlayerRecord({ name: 'Alisson', number: 1, isGk: true, positions: ['GOL'], skillsGk: { ref: 5, ela: 5, man: 4, rep: 4, pos: 5, sai: 4 } }),
+            makePlayerRecord({ name: 'Guilherme', number: 6, isGk: false, positions: ['LAT', 'MEI'], skillsOutfield: { vel: 4, chu: 3, pas: 4, dri: 4, def: 4, fis: 3 } }),
+            makePlayerRecord({ name: 'Marquinhos', number: 4, isGk: false, isCaptain: true, positions: ['ZAG', 'VOL'], skillsOutfield: { vel: 4, chu: 2, pas: 4, dri: 3, def: 5, fis: 4 } }),
+            makePlayerRecord({ name: 'Gabriel', number: 3, isGk: false, positions: ['ZAG'], skillsOutfield: { vel: 3, chu: 2, pas: 3, dri: 2, def: 5, fis: 5 } }),
+            makePlayerRecord({ name: 'Danilo', number: 2, isGk: false, positions: ['LAT', 'ZAG'], skillsOutfield: { vel: 4, chu: 3, pas: 4, dri: 3, def: 4, fis: 4 } }),
+            makePlayerRecord({ name: 'Paquetá', number: 8, isGk: false, positions: ['MEI', 'VOL'], skillsOutfield: { vel: 4, chu: 4, pas: 5, dri: 5, def: 3, fis: 4 } }),
+            makePlayerRecord({ name: 'Bruno G.', number: 5, isGk: false, positions: ['VOL', 'MEI'], skillsOutfield: { vel: 3, chu: 3, pas: 5, dri: 4, def: 4, fis: 5 } }),
+            makePlayerRecord({ name: 'Andreas', number: 10, isGk: false, positions: ['MEI', 'ATA'], skillsOutfield: { vel: 4, chu: 4, pas: 5, dri: 4, def: 3, fis: 3 } }),
+            makePlayerRecord({ name: 'Vini Jr', number: 7, isGk: false, positions: ['ATA', 'MEI'], skillsOutfield: { vel: 5, chu: 4, pas: 4, dri: 5, def: 2, fis: 4 } }),
+            makePlayerRecord({ name: 'Pedro', number: 9, isGk: false, positions: ['ATA'], skillsOutfield: { vel: 3, chu: 5, pas: 4, dri: 4, def: 2, fis: 4 } }),
+            makePlayerRecord({ name: 'Raphinha', number: 11, isGk: false, positions: ['ATA', 'MEI'], skillsOutfield: { vel: 5, chu: 4, pas: 4, dri: 5, def: 3, fis: 4 } })
         ],
         reserves: [
-            { id: 'res-1', prefRole: 'GOL', ...makePlayerRecord({ name: 'Bento', number: 12, isGk: true, skillsGk: { ref: 4, ela: 4, man: 4, rep: 4, pos: 4, sai: 3 } }) },
-            { id: 'res-2', prefRole: 'DEF', ...makePlayerRecord({ name: 'Militão', number: 14, isGk: false, skillsOutfield: { vel: 5, chu: 2, pas: 3, dri: 3, def: 5, fis: 4 } }) },
-            { id: 'res-3', prefRole: 'MEI', ...makePlayerRecord({ name: 'Gerson', number: 15, isGk: false, skillsOutfield: { vel: 3, chu: 3, pas: 4, dri: 4, def: 4, fis: 5 } }) },
-            { id: 'res-4', prefRole: 'ATA', ...makePlayerRecord({ name: 'Rodrygo', number: 17, isGk: false, skillsOutfield: { vel: 5, chu: 4, pas: 4, dri: 5, def: 2, fis: 3 } }) },
-            { id: 'res-5', prefRole: 'ATA', ...makePlayerRecord({ name: 'Endrick', number: 19, isGk: false, skillsOutfield: { vel: 5, chu: 4, pas: 3, dri: 4, def: 2, fis: 5 } }) }
+            { id: 'res-1', prefRole: 'GOL', ...makePlayerRecord({ name: 'Bento', number: 12, isGk: true, positions: ['GOL'], skillsGk: { ref: 4, ela: 4, man: 4, rep: 4, pos: 4, sai: 3 } }) },
+            { id: 'res-2', prefRole: 'DEF', ...makePlayerRecord({ name: 'Militão', number: 14, isGk: false, positions: ['ZAG', 'LAT'], skillsOutfield: { vel: 5, chu: 2, pas: 3, dri: 3, def: 5, fis: 4 } }) },
+            { id: 'res-3', prefRole: 'MEI', ...makePlayerRecord({ name: 'Gerson', number: 15, isGk: false, positions: ['VOL', 'MEI'], skillsOutfield: { vel: 3, chu: 3, pas: 4, dri: 4, def: 4, fis: 5 } }) },
+            { id: 'res-4', prefRole: 'ATA', ...makePlayerRecord({ name: 'Rodrygo', number: 17, isGk: false, positions: ['ATA', 'MEI'], skillsOutfield: { vel: 5, chu: 4, pas: 4, dri: 5, def: 2, fis: 3 } }) },
+            { id: 'res-5', prefRole: 'ATA', ...makePlayerRecord({ name: 'Endrick', number: 19, isGk: false, positions: ['ATA'], skillsOutfield: { vel: 5, chu: 4, pas: 3, dri: 4, def: 2, fis: 5 } }) }
         ],
         updatedAt: 0
     };
@@ -152,6 +184,7 @@ export function sanitizeState(raw) {
         });
     }
 
+    const rawSlots = modDef.formations[formation] || [];
     const rawStarters = Array.isArray(raw.starters) ? raw.starters : [];
     const starters = Array.from({ length: 11 }, (_, idx) => {
         const p = rawStarters[idx];
@@ -164,6 +197,8 @@ export function sanitizeState(raw) {
             number: p.number || (idx + 1),
             isGk,
             isCaptain: p.isCaptain,
+            positions: p.positions,
+            fallbackRole: rawSlots[idx]?.role || 'MEI',
             skillsOutfield: p.skillsOutfield,
             skillsGk: p.skillsGk,
             skills: p.skills
@@ -189,13 +224,15 @@ export function sanitizeState(raw) {
                 number: r.number || (12 + i),
                 isGk,
                 isCaptain: false,
+                positions: r.positions,
+                fallbackRole: prefRole,
                 skillsOutfield: r.skillsOutfield,
                 skillsGk: r.skillsGk,
                 skills: r.skills
             });
             return {
                 id: r.id || ('res-' + Date.now() + '-' + i),
-                prefRole,
+                prefRole: rec.positions.includes('GOL') ? 'GOL' : prefRole,
                 ...rec
             };
         })

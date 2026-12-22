@@ -284,3 +284,15 @@ export const TEAM_CRESTS = {
     ball: { id: 'ball', label: 'Bola', symbol: '⚽' },
     flame: { id: 'flame', label: 'Fogo', symbol: '🔥' }
 };
+
+export const PLAYER_POSITIONS = ['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'ATA'];
+
+export function mapSlotRoleToPosition(role) {
+    if (role === 'GOL') return 'GOL';
+    if (role === 'ZAG' || role === 'FIX') return 'ZAG';
+    if (role === 'LE' || role === 'LD' || role === 'ALA') return 'LAT';
+    if (role === 'VOL') return 'VOL';
+    if (role === 'MEI' || role === 'ME' || role === 'MD') return 'MEI';
+    if (role === 'ATA' || role === 'PE' || role === 'PD' || role === 'PIV') return 'ATA';
+    return 'MEI';
+}

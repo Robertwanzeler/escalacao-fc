@@ -1,16 +1,19 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#090d16">
-    <meta name="description" content="Monte a escalação do seu time de futebol (Campo 11, Fut7 ou Futsal), avalie jogadores por estrelas, sorteie times equilibrados e compartilhe no WhatsApp.">
+    <meta name="description"
+        content="Monte a escalação do seu time de futebol (Campo 11, Fut7 ou Futsal), avalie jogadores por estrelas, sorteie times equilibrados e compartilhe no WhatsApp.">
     <title>Escalação FC — Mobile</title>
     <link rel="manifest" href="./manifest.json">
     <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="./icons/icon-192.png">
     <link rel="stylesheet" href="./css/styles.css">
 </head>
+
 <body>
     <div class="app-shell">
         <!-- CABEÇALHO -->
@@ -19,14 +22,8 @@
                 <div class="team-meta">
                     <div class="team-name-row">
                         <span id="teamCrestBadge" class="team-crest-badge" title="Escudo do time">🛡</span>
-                        <input
-                            type="text"
-                            id="teamNameInput"
-                            class="team-name-input"
-                            value="Resenha FC"
-                            maxlength="28"
-                            aria-label="Nome do time"
-                        >
+                        <input type="text" id="teamNameInput" class="team-name-input" value="Resenha FC" maxlength="28"
+                            aria-label="Nome do time">
                     </div>
                     <div class="status-line">
                         <span id="statusDot" class="status-dot online"></span>
@@ -41,28 +38,34 @@
                 </div>
 
                 <div class="header-actions">
-                    <button type="button" id="btnJerseyPicker" class="icon-btn" title="Cor do uniforme" aria-label="Cor do uniforme">
+                    <button type="button" id="btnJerseyPicker" class="icon-btn" title="Cor do uniforme"
+                        aria-label="Cor do uniforme">
                         <span id="jerseyPreviewDot" class="jersey-dot"></span>
                     </button>
-                    <button type="button" id="btnExportPng" class="icon-btn" title="Exportar escalação em PNG" aria-label="Exportar PNG">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                            <polyline points="7 10 12 15 17 10"/>
-                            <line x1="12" y1="15" x2="12" y2="3"/>
+                    <button type="button" id="btnExportPng" class="icon-btn" title="Exportar escalação em PNG"
+                        aria-label="Exportar PNG">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <polyline points="7 10 12 15 17 10" />
+                            <line x1="12" y1="15" x2="12" y2="3" />
                         </svg>
                     </button>
-                    <button type="button" id="btnShareRoom" class="icon-btn" title="Compartilhar sala" aria-label="Compartilhar sala">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <circle cx="18" cy="5" r="3"/>
-                            <circle cx="6" cy="12" r="3"/>
-                            <circle cx="18" cy="19" r="3"/>
-                            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
-                            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+                    <button type="button" id="btnShareRoom" class="icon-btn" title="Compartilhar sala"
+                        aria-label="Compartilhar sala">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="18" cy="5" r="3" />
+                            <circle cx="6" cy="12" r="3" />
+                            <circle cx="18" cy="19" r="3" />
+                            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
                         </svg>
                     </button>
                     <div class="rating-badge" title="Média geral dos titulares">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="#fbbf24" aria-hidden="true">
-                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                            <path
+                                d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                         </svg>
                         <div>
                             <div id="overallRating" class="rating-value">0.0</div>
@@ -101,8 +104,10 @@
                         <div class="pitch-line pitch-goal-top"></div>
                         <div class="pitch-line pitch-box-bottom"></div>
                         <div class="pitch-line pitch-goal-bottom"></div>
-                        <svg id="tacticOverlay" class="tactic-overlay" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
-                        <div id="tacticBall" class="tactic-ball" style="display:none;left:50%;top:50%;" aria-label="Bola tática">⚽</div>
+                        <svg id="tacticOverlay" class="tactic-overlay" viewBox="0 0 100 100"
+                            preserveAspectRatio="none"></svg>
+                        <div id="tacticBall" class="tactic-ball" style="display:none;left:50%;top:50%;"
+                            aria-label="Bola tática">⚽</div>
                         <div id="tacticSideDock" class="tactic-side-dock">
                             <button type="button" id="btnTacticMode" class="tactic-side-btn" title="Prancheta Tática" aria-label="Prancheta Tática">📋</button>
                             <div id="tacticToolbar" class="tactic-toolbar" style="display:none;">
@@ -130,8 +135,9 @@
                     <div class="section-header">
                         <span class="section-title" id="reservesTitle">Banco de Reservas (0)</span>
                         <button type="button" id="btnAddReserve" class="btn-primary-sm">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
-                                <path d="M12 5v14M5 12h14"/>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="3" stroke-linecap="round">
+                                <path d="M12 5v14M5 12h14" />
                             </svg>
                             Adicionar Reserva
                         </button>
@@ -184,7 +190,8 @@
                         <div class="timer-controls">
                             <button type="button" id="btnTimerToggle" class="btn-save">Iniciar</button>
                             <button type="button" id="btnTimerReset" class="btn-secondary">Zerar</button>
-                            <button type="button" id="btnWhistle" class="btn-secondary" title="Tocar apito">Apitar</button>
+                            <button type="button" id="btnWhistle" class="btn-secondary"
+                                title="Tocar apito">Apitar</button>
                         </div>
                     </div>
 
@@ -199,8 +206,10 @@
                                 <span class="score-team-name" style="color:#34d399;">Time A</span>
                                 <span id="scoreAVal" class="score-num">0</span>
                                 <div class="score-btns">
-                                    <button type="button" class="btn-mini" data-score-team="A" data-score-delta="-1">-1</button>
-                                    <button type="button" class="btn-primary-sm" data-score-team="A" data-score-delta="1">+ Gol</button>
+                                    <button type="button" class="btn-mini" data-score-team="A"
+                                        data-score-delta="-1">-1</button>
+                                    <button type="button" class="btn-primary-sm" data-score-team="A"
+                                        data-score-delta="1">+ Gol</button>
                                 </div>
                             </div>
                             <div class="score-vs">×</div>
@@ -208,8 +217,10 @@
                                 <span class="score-team-name" style="color:#60a5fa;">Time B</span>
                                 <span id="scoreBVal" class="score-num">0</span>
                                 <div class="score-btns">
-                                    <button type="button" class="btn-mini" data-score-team="B" data-score-delta="-1">-1</button>
-                                    <button type="button" class="btn-primary-sm" data-score-team="B" data-score-delta="1">+ Gol</button>
+                                    <button type="button" class="btn-mini" data-score-team="B"
+                                        data-score-delta="-1">-1</button>
+                                    <button type="button" class="btn-primary-sm" data-score-team="B"
+                                        data-score-delta="1">+ Gol</button>
                                 </div>
                             </div>
                         </div>
@@ -269,52 +280,57 @@
         <!-- BARRA INFERIOR -->
         <nav class="bottom-nav" aria-label="Navegação principal">
             <button type="button" class="nav-item active" data-tab="pitch">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="3" width="18" height="18" rx="2"/>
-                    <line x1="3" y1="12" x2="21" y2="12"/>
-                    <circle cx="12" cy="12" r="2.5"/>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2" />
+                    <line x1="3" y1="12" x2="21" y2="12" />
+                    <circle cx="12" cy="12" r="2.5" />
                 </svg>
                 <span>Campo</span>
             </button>
 
             <button type="button" class="nav-item" data-tab="reserves">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-                    <circle cx="9" cy="7" r="4"/>
-                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-                    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                 </svg>
                 <span>Reservas</span>
             </button>
 
             <button type="button" class="nav-item" data-tab="draw">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="16 3 21 3 21 8"/>
-                    <line x1="4" y1="20" x2="21" y2="3"/>
-                    <polyline points="21 16 21 21 16 21"/>
-                    <line x1="15" y1="15" x2="21" y2="21"/>
-                    <line x1="4" y1="4" x2="9" y2="9"/>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="16 3 21 3 21 8" />
+                    <line x1="4" y1="20" x2="21" y2="3" />
+                    <polyline points="21 16 21 21 16 21" />
+                    <line x1="15" y1="15" x2="21" y2="21" />
+                    <line x1="4" y1="4" x2="9" y2="9" />
                 </svg>
                 <span>Sorteio</span>
             </button>
 
             <button type="button" class="nav-item" data-tab="match">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="13" r="8"/>
-                    <path d="M12 9v4l2 2"/>
-                    <path d="M9 2h6"/>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="13" r="8" />
+                    <path d="M12 9v4l2 2" />
+                    <path d="M9 2h6" />
                 </svg>
                 <span>Jogo</span>
             </button>
 
             <button type="button" class="nav-item" data-tab="squad">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="8" y1="6" x2="21" y2="6"/>
-                    <line x1="8" y1="12" x2="21" y2="12"/>
-                    <line x1="8" y1="18" x2="21" y2="18"/>
-                    <line x1="3" y1="6" x2="3.01" y2="6"/>
-                    <line x1="3" y1="12" x2="3.01" y2="12"/>
-                    <line x1="3" y1="18" x2="3.01" y2="18"/>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="8" y1="6" x2="21" y2="6" />
+                    <line x1="8" y1="12" x2="21" y2="12" />
+                    <line x1="8" y1="18" x2="21" y2="18" />
+                    <line x1="3" y1="6" x2="3.01" y2="6" />
+                    <line x1="3" y1="12" x2="3.01" y2="12" />
+                    <line x1="3" y1="18" x2="3.01" y2="18" />
                 </svg>
                 <span>Elenco</span>
             </button>
@@ -337,11 +353,13 @@
                 <div class="form-row">
                     <div class="field-group">
                         <label class="field-label" for="inputPlayerName">Nome do Jogador</label>
-                        <input type="text" id="inputPlayerName" class="field-input" placeholder="Ex: Gabriel" maxlength="22">
+                        <input type="text" id="inputPlayerName" class="field-input" placeholder="Ex: Gabriel"
+                            maxlength="22">
                     </div>
                     <div class="field-group">
                         <label class="field-label" for="inputPlayerNumber">Camisa</label>
-                        <input type="number" id="inputPlayerNumber" class="field-input" min="1" max="99" placeholder="10">
+                        <input type="number" id="inputPlayerNumber" class="field-input" min="1" max="99"
+                            placeholder="10">
                     </div>
                 </div>
 
@@ -351,12 +369,14 @@
                     <input type="checkbox" id="inputIsCaptain">
                 </label>
 
-                <!-- Seletor de posição preferida (exibido para reservas) -->
-                <div id="reserveRoleGroup" class="field-group" style="display:none;">
-                    <span class="field-label">Posição (muda as métricas se for GOL)</span>
+                <!-- Seletor de posições (GOL exclusivo; linha permite várias) -->
+                <div id="reserveRoleGroup" class="field-group">
+                    <span class="field-label">Posições (GOL é exclusivo; linha pode marcar várias)</span>
                     <div class="role-selector" id="roleSelector">
                         <button type="button" class="role-opt" data-role="GOL">GOL</button>
-                        <button type="button" class="role-opt" data-role="DEF">DEF</button>
+                        <button type="button" class="role-opt" data-role="ZAG">ZAG</button>
+                        <button type="button" class="role-opt" data-role="LAT">LAT</button>
+                        <button type="button" class="role-opt" data-role="VOL">VOL</button>
                         <button type="button" class="role-opt" data-role="MEI">MEI</button>
                         <button type="button" class="role-opt" data-role="ATA">ATA</button>
                     </div>
@@ -427,7 +447,8 @@
                 <div class="field-group">
                     <label class="field-label" for="inputRoomCode">Entrar ou criar outra sala</label>
                     <div class="room-join-row">
-                        <input type="text" id="inputRoomCode" class="field-input" placeholder="Ex: racha-quinta" maxlength="32">
+                        <input type="text" id="inputRoomCode" class="field-input" placeholder="Ex: racha-quinta"
+                            maxlength="32">
                         <button type="button" id="btnJoinRoom" class="btn-secondary">Entrar</button>
                     </div>
                 </div>
@@ -518,4 +539,5 @@
 
     <script type="module" src="./js/app.js"></script>
 </body>
+
 </html>
