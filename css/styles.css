@@ -413,12 +413,30 @@ button {
     margin-top: 6px;
 }
 
+.pitch-auto-btns {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
 .btn-auto-best {
     padding: 5px 10px;
     border-radius: 8px;
     background: rgba(16, 185, 129, 0.16);
     border: 1px solid rgba(16, 185, 129, 0.45);
     color: #34d399;
+    font-size: 11px;
+    font-weight: 800;
+    flex-shrink: 0;
+}
+
+.btn-auto-mixed {
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: rgba(245, 158, 11, 0.16);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fbbf24;
     font-size: 11px;
     font-weight: 800;
     flex-shrink: 0;

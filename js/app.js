@@ -1,5 +1,5 @@
 import { DEFAULT_ROOM_ID, JERSEY_THEMES, MODALITIES, PITCH_SURFACES, TEAM_CRESTS } from './config.js';
-import { autoPickBestLineup, drawBalancedTeams, formatDrawForWhatsApp } from './draw.js';
+import { autoPickBestLineup, autoPickMixedLineup, drawBalancedTeams, formatDrawForWhatsApp } from './draw.js';
 import { exportLineupPng } from './export.js';
 import { createCloudSync } from './firebase.js';
 import { formatTimer, playWhistleSound } from './match.js';
@@ -67,6 +67,7 @@ import {
         pitchContainer: document.getElementById('pitchContainer'),
         pitchPlayers: document.getElementById('pitchPlayers'),
         btnAutoBest: document.getElementById('btnAutoBest'),
+        btnAutoMixed: document.getElementById('btnAutoMixed'),
 
         reservesTitle: document.getElementById('reservesTitle'),
         reservesList: document.getElementById('reservesList'),
@@ -1163,6 +1164,15 @@ import {
         showToast('Melhor time escalado automaticamente!');
     });
 
+    el.btnAutoMixed.addEventListener('click', () => {
+        if (!guardEditable()) return;
+        state = autoPickMixedLineup(state);
+        syncDrawSelectionWithSquad();
+        persistState({ cloud: 'now' });
+        renderAll();
+        showToast('Time mesclado escalado!');
+    });
+
     // Navegação inferior
     document.querySelectorAll('.nav-item').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -1592,6 +1602,7 @@ import {
         el.readOnlyBanner.style.display = 'block';
         el.teamNameInput.readOnly = true;
         el.btnAutoBest.style.display = 'none';
+        el.btnAutoMixed.style.display = 'none';
         el.btnAddReserve.style.display = 'none';
         el.btnImportJson.style.display = 'none';
         el.btnResetDefault.style.display = 'none';
