@@ -1,5 +1,5 @@
 import { JERSEY_THEMES, TEAM_CRESTS } from './config.js';
-import { calcPlayerAvg, calcTeamAvg, getActiveModality, getActiveSlots, resolvePitchSurface } from './state.js';
+import { calcPlayerAvg, calcTeamAvg, getActiveModality, getActiveSlots, getSlotPosition, resolvePitchSurface } from './state.js';
 
 // =========================================================================
 // EXPORTAÇÃO DA ESCALAÇÃO COMO IMAGEM PNG PRO (1080x1440 — 100% OFFLINE)
@@ -344,16 +344,47 @@ export async function exportLineupPng(state) {
     ctx.lineWidth = 4;
     ctx.stroke();
 
+    // 3.5 Setas táticas desenhadas na prancheta
+    (state.tacticArrows || []).forEach((arrow) => {
+        const x1 = pitchX + (arrow.x1 / 100) * pitchW;
+        const y1 = pitchY + (arrow.y1 / 100) * pitchH;
+        const x2 = pitchX + (arrow.x2 / 100) * pitchW;
+        const y2 = pitchY + (arrow.y2 / 100) * pitchH;
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+
+        ctx.save();
+        ctx.strokeStyle = arrow.color || '#fbbf24';
+        ctx.lineWidth = 6;
+        ctx.setLineDash([14, 10]);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        // Ponta da seta
+        ctx.setLineDash([]);
+        ctx.fillStyle = arrow.color || '#fbbf24';
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - 20 * Math.cos(angle - Math.PI / 6), y2 - 20 * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(x2 - 20 * Math.cos(angle + Math.PI / 6), y2 - 20 * Math.sin(angle + Math.PI / 6));
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+    });
+
     // 4. Jogadores no campo
     let captainName = '';
     slots.forEach((slot, idx) => {
+        const pos = getSlotPosition(state, idx);
         const player = state.starters[idx];
         const isGk = idx === 0;
         const hasPlayer = Boolean(player && player.name);
         if (hasPlayer && player.isCaptain) captainName = player.name;
 
-        const cx = pitchX + (slot.x / 100) * pitchW;
-        const cy = pitchY + (slot.y / 100) * pitchH;
+        const cx = pitchX + (pos.x / 100) * pitchW;
+        const cy = pitchY + (pos.y / 100) * pitchH;
 
         drawCanvasJersey(ctx, cx, cy, {
             theme,

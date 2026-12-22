@@ -12,9 +12,11 @@ import {
     getActiveModality,
     getActiveSlots,
     getDefaultState,
+    getFormationKey,
     getPlayerSkills,
     getRoomIdFromUrl,
     getSkillDefs,
+    getSlotPosition,
     getSortedRanking,
     isReadOnlyFromUrl,
     loadLocalState,
@@ -48,6 +50,13 @@ import {
     let pendingGoalTeam = null;
     let rankingSortBy = 'mvp';
 
+    // Prancheta Tática
+    let tacticMode = false;
+    let tacticTool = 'move';
+    let arrowDraft = null;
+    let ballPos = { x: 50, y: 50 };
+    let ballDrag = false;
+
     const el = {
         teamCrestBadge: document.getElementById('teamCrestBadge'),
         teamNameInput: document.getElementById('teamNameInput'),
@@ -65,9 +74,15 @@ import {
         formationBar: document.getElementById('formationBar'),
 
         pitchContainer: document.getElementById('pitchContainer'),
+        tacticOverlay: document.getElementById('tacticOverlay'),
+        tacticBall: document.getElementById('tacticBall'),
         pitchPlayers: document.getElementById('pitchPlayers'),
         btnAutoBest: document.getElementById('btnAutoBest'),
         btnAutoMixed: document.getElementById('btnAutoMixed'),
+        btnTacticMode: document.getElementById('btnTacticMode'),
+        tacticToolbar: document.getElementById('tacticToolbar'),
+        btnClearArrows: document.getElementById('btnClearArrows'),
+        btnResetPositions: document.getElementById('btnResetPositions'),
 
         reservesTitle: document.getElementById('reservesTitle'),
         reservesList: document.getElementById('reservesList'),
@@ -317,6 +332,33 @@ import {
         `).join('');
     }
 
+    function renderTacticOverlay() {
+        const arrows = [...(state.tacticArrows || [])];
+        if (arrowDraft) arrows.push(arrowDraft);
+
+        const markerDef = `
+            <defs>
+                <marker id="tacticArrowHead" markerWidth="4" markerHeight="4" refX="2.8" refY="2" orient="auto">
+                    <polygon points="0 0, 4 2, 0 4" fill="#fbbf24"/>
+                </marker>
+            </defs>
+        `;
+        const linesHtml = arrows.map(a => `
+            <line x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}"
+                  stroke="${a.color || '#fbbf24'}" stroke-width="1.2"
+                  stroke-dasharray="2.2 1.4" stroke-linecap="round"
+                  marker-end="url(#tacticArrowHead)"/>
+        `).join('');
+
+        el.tacticOverlay.innerHTML = markerDef + linesHtml;
+        el.tacticOverlay.classList.toggle('drawing-mode', tacticMode && tacticTool === 'arrow');
+        el.tacticBall.style.display = tacticMode ? 'flex' : 'none';
+        el.tacticBall.style.left = `${ballPos.x}%`;
+        el.tacticBall.style.top = `${ballPos.y}%`;
+        el.tacticToolbar.style.display = tacticMode ? 'grid' : 'none';
+        el.btnTacticMode.classList.toggle('active', tacticMode);
+    }
+
     function renderPitch() {
         const slots = getActiveSlots(state);
         const theme = JERSEY_THEMES[state.jerseyTheme] || JERSEY_THEMES.emerald;
@@ -325,6 +367,7 @@ import {
         let html = '';
 
         slots.forEach((slot, idx) => {
+            const pos = getSlotPosition(state, idx);
             const player = state.starters[idx];
             const isGk = idx === 0;
             const hasPlayer = Boolean(player && player.name);
@@ -335,7 +378,7 @@ import {
                 <button
                     type="button"
                     class="player-node"
-                    style="left:${slot.x}%;top:${slot.y}%;"
+                    style="left:${pos.x}%;top:${pos.y}%;"
                     data-starter-index="${idx}"
                     aria-label="${hasPlayer ? escapeHtml(player.name) : 'Adicionar ' + slot.label}"
                 >
@@ -353,6 +396,7 @@ import {
         });
 
         el.pitchPlayers.innerHTML = html;
+        renderTacticOverlay();
     }
 
     function renderReserves() {
@@ -1080,15 +1124,19 @@ import {
             const pctY = Math.max(8, Math.min(92, ((e.clientY - rect.top) / rect.height) * 100));
             dragState.node.style.left = `${pctX}%`;
             dragState.node.style.top = `${pctY}%`;
+            dragState.lastX = pctX;
+            dragState.lastY = pctY;
 
-            const target = findDropTargetNode(e.clientX, e.clientY, dragState.index);
-            if (dragState.targetNode && dragState.targetNode !== target) {
-                dragState.targetNode.classList.remove('drag-target');
+            if (!(tacticMode && tacticTool === 'move')) {
+                const target = findDropTargetNode(e.clientX, e.clientY, dragState.index);
+                if (dragState.targetNode && dragState.targetNode !== target) {
+                    dragState.targetNode.classList.remove('drag-target');
+                }
+                if (target) {
+                    target.classList.add('drag-target');
+                }
+                dragState.targetNode = target;
             }
-            if (target) {
-                target.classList.add('drag-target');
-            }
-            dragState.targetNode = target;
         }
     });
 
@@ -1108,6 +1156,23 @@ import {
         }
 
         if (!cancelled && currentDrag.moved) {
+            if (tacticMode && tacticTool === 'move') {
+                const fkey = getFormationKey(state);
+                if (!state.customPositions || typeof state.customPositions !== 'object') {
+                    state.customPositions = {};
+                }
+                if (!state.customPositions[fkey]) {
+                    state.customPositions[fkey] = {};
+                }
+                state.customPositions[fkey][String(currentDrag.index)] = {
+                    x: Number(currentDrag.lastX.toFixed(1)),
+                    y: Number(currentDrag.lastY.toFixed(1))
+                };
+                persistState({ cloud: 'now' });
+                renderPitch();
+                return;
+            }
+
             const target = findDropTargetNode(e.clientX, e.clientY, currentDrag.index);
             if (target) {
                 swapStarters(currentDrag.index, Number(target.dataset.starterIndex));
@@ -1119,6 +1184,64 @@ import {
 
     el.pitchPlayers.addEventListener('pointerup', (e) => finishDrag(e, false));
     el.pitchPlayers.addEventListener('pointercancel', (e) => finishDrag(e, true));
+
+    // Desenho de setas na Prancheta Tática
+    function getPitchCoords(clientX, clientY) {
+        const rect = el.pitchContainer.getBoundingClientRect();
+        return {
+            x: Number(Math.max(2, Math.min(98, ((clientX - rect.left) / rect.width) * 100)).toFixed(1)),
+            y: Number(Math.max(2, Math.min(98, ((clientY - rect.top) / rect.height) * 100)).toFixed(1))
+        };
+    }
+
+    el.tacticOverlay.addEventListener('pointerdown', (e) => {
+        if (!tacticMode || tacticTool !== 'arrow' || e.button !== 0) return;
+        const pt = getPitchCoords(e.clientX, e.clientY);
+        arrowDraft = { x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y, color: '#fbbf24' };
+        el.tacticOverlay.setPointerCapture(e.pointerId);
+        renderTacticOverlay();
+    });
+
+    el.tacticOverlay.addEventListener('pointermove', (e) => {
+        if (!arrowDraft) return;
+        const pt = getPitchCoords(e.clientX, e.clientY);
+        arrowDraft.x2 = pt.x;
+        arrowDraft.y2 = pt.y;
+        renderTacticOverlay();
+    });
+
+    function finishArrow(cancelled = false) {
+        if (!arrowDraft) return;
+        const draft = arrowDraft;
+        arrowDraft = null;
+        if (!cancelled && Math.hypot(draft.x2 - draft.x1, draft.y2 - draft.y1) >= 4) {
+            if (!Array.isArray(state.tacticArrows)) state.tacticArrows = [];
+            if (state.tacticArrows.length >= 20) state.tacticArrows.shift();
+            state.tacticArrows.push(draft);
+            persistState({ cloud: 'now' });
+        }
+        renderTacticOverlay();
+    }
+
+    el.tacticOverlay.addEventListener('pointerup', () => finishArrow(false));
+    el.tacticOverlay.addEventListener('pointercancel', () => finishArrow(true));
+
+    // Arrastar bola tática
+    el.tacticBall.addEventListener('pointerdown', (e) => {
+        if (!tacticMode || e.button !== 0) return;
+        ballDrag = true;
+        el.tacticBall.setPointerCapture(e.pointerId);
+    });
+
+    el.tacticBall.addEventListener('pointermove', (e) => {
+        if (!ballDrag) return;
+        ballPos = getPitchCoords(e.clientX, e.clientY);
+        el.tacticBall.style.left = `${ballPos.x}%`;
+        el.tacticBall.style.top = `${ballPos.y}%`;
+    });
+
+    el.tacticBall.addEventListener('pointerup', () => { ballDrag = false; });
+    el.tacticBall.addEventListener('pointercancel', () => { ballDrag = false; });
 
     // =========================================================================
     // EVENTOS GERAIS
@@ -1171,6 +1294,43 @@ import {
         persistState({ cloud: 'now' });
         renderAll();
         showToast('Time mesclado escalado!');
+    });
+
+    el.btnTacticMode.addEventListener('click', () => {
+        if (!guardEditable()) return;
+        tacticMode = !tacticMode;
+        renderTacticOverlay();
+        showToast(tacticMode ? 'Prancheta Tática ativada' : 'Prancheta Tática desativada');
+    });
+
+    el.tacticToolbar.addEventListener('click', (e) => {
+        const toolBtn = e.target.closest('[data-tactic-tool]');
+        if (!toolBtn) return;
+        tacticTool = toolBtn.dataset.tacticTool;
+        el.tacticToolbar.querySelectorAll('[data-tactic-tool]').forEach(b => {
+            b.classList.toggle('active', b === toolBtn);
+        });
+        renderTacticOverlay();
+    });
+
+    el.btnClearArrows.addEventListener('click', () => {
+        if (!guardEditable()) return;
+        state.tacticArrows = [];
+        persistState({ cloud: 'now' });
+        renderTacticOverlay();
+        showToast('Setas limpas');
+    });
+
+    el.btnResetPositions.addEventListener('click', () => {
+        if (!guardEditable()) return;
+        const fkey = getFormationKey(state);
+        if (state.customPositions && state.customPositions[fkey]) {
+            delete state.customPositions[fkey];
+        }
+        ballPos = { x: 50, y: 50 };
+        persistState({ cloud: 'now' });
+        renderPitch();
+        showToast('Posições da formação restauradas');
     });
 
     // Navegação inferior
@@ -1603,6 +1763,7 @@ import {
         el.teamNameInput.readOnly = true;
         el.btnAutoBest.style.display = 'none';
         el.btnAutoMixed.style.display = 'none';
+        el.btnTacticMode.style.display = 'none';
         el.btnAddReserve.style.display = 'none';
         el.btnImportJson.style.display = 'none';
         el.btnResetDefault.style.display = 'none';

@@ -101,6 +101,8 @@ export function getDefaultState() {
         pitchSurface: 'auto',
         teamCrest: 'shield',
         stats: {},
+        customPositions: {},
+        tacticArrows: [],
         starters: [
             makePlayerRecord({ name: 'Alisson', number: 1, isGk: true, skillsGk: { ref: 5, ela: 5, man: 4, rep: 4, pos: 5, sai: 4 } }),
             makePlayerRecord({ name: 'Guilherme', number: 6, isGk: false, skillsOutfield: { vel: 4, chu: 3, pas: 4, dri: 4, def: 4, fis: 3 } }),
@@ -199,6 +201,41 @@ export function sanitizeState(raw) {
         })
         : fallback.reserves;
 
+    const customPositions = {};
+    if (raw.customPositions && typeof raw.customPositions === 'object') {
+        Object.entries(raw.customPositions).forEach(([fkey, posMap]) => {
+            if (!posMap || typeof posMap !== 'object') return;
+            const cleanMap = {};
+            Object.entries(posMap).forEach(([idxKey, coords]) => {
+                if (!coords || typeof coords !== 'object') return;
+                const x = Number(coords.x);
+                const y = Number(coords.y);
+                if (Number.isFinite(x) && Number.isFinite(y)) {
+                    cleanMap[String(idxKey)] = {
+                        x: Math.max(6, Math.min(94, x)),
+                        y: Math.max(8, Math.min(92, y))
+                    };
+                }
+            });
+            if (Object.keys(cleanMap).length > 0) {
+                customPositions[String(fkey).slice(0, 32)] = cleanMap;
+            }
+        });
+    }
+
+    const tacticArrows = Array.isArray(raw.tacticArrows)
+        ? raw.tacticArrows
+            .filter(a => a && Number.isFinite(Number(a.x1)) && Number.isFinite(Number(a.y1)) && Number.isFinite(Number(a.x2)) && Number.isFinite(Number(a.y2)))
+            .slice(0, 20)
+            .map(a => ({
+                x1: Math.max(0, Math.min(100, Number(a.x1))),
+                y1: Math.max(0, Math.min(100, Number(a.y1))),
+                x2: Math.max(0, Math.min(100, Number(a.x2))),
+                y2: Math.max(0, Math.min(100, Number(a.y2))),
+                color: typeof a.color === 'string' ? a.color.slice(0, 20) : '#fbbf24'
+            }))
+        : [];
+
     return {
         teamName: typeof raw.teamName === 'string' && raw.teamName.trim() ? raw.teamName.slice(0, 28) : fallback.teamName,
         modality,
@@ -207,10 +244,27 @@ export function sanitizeState(raw) {
         pitchSurface,
         teamCrest,
         stats,
+        customPositions,
+        tacticArrows,
         starters,
         reserves,
         updatedAt: Number(raw.updatedAt) || 0
     };
+}
+
+export function getFormationKey(state) {
+    return `${state?.modality || '11'}:${state?.formation || '4-3-3'}`;
+}
+
+export function getSlotPosition(state, idx) {
+    const slots = getActiveSlots(state);
+    const base = slots[idx] || { x: 50, y: 50 };
+    const key = getFormationKey(state);
+    const custom = state?.customPositions?.[key]?.[String(idx)];
+    if (custom && Number.isFinite(custom.x) && Number.isFinite(custom.y)) {
+        return { x: custom.x, y: custom.y };
+    }
+    return { x: base.x, y: base.y };
 }
 
 export function resolvePitchSurface(state) {

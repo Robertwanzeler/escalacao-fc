@@ -101,14 +101,23 @@
                         <div class="pitch-line pitch-goal-top"></div>
                         <div class="pitch-line pitch-box-bottom"></div>
                         <div class="pitch-line pitch-goal-bottom"></div>
+                        <svg id="tacticOverlay" class="tactic-overlay" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+                        <div id="tacticBall" class="tactic-ball" style="display:none;left:50%;top:50%;" aria-label="Bola tática">⚽</div>
                         <div id="pitchPlayers"></div>
                     </div>
                     <div class="pitch-actions-bar">
                         <div class="pitch-auto-btns">
-                            <button type="button" id="btnAutoBest" class="btn-auto-best">✨ Melhor Time</button>
+                            <button type="button" id="btnAutoBest" class="btn-auto-best">✨ Melhor</button>
                             <button type="button" id="btnAutoMixed" class="btn-auto-mixed">🎲 Mesclado</button>
+                            <button type="button" id="btnTacticMode" class="btn-tactic-mode">📋 Tático</button>
                         </div>
-                        <span class="pitch-hint">Toque para editar • Arraste para trocar</span>
+                        <span class="pitch-hint">Toque ou arraste</span>
+                    </div>
+                    <div id="tacticToolbar" class="tactic-toolbar" style="display:none;">
+                        <button type="button" class="btn-mini active" data-tactic-tool="move">✋ Mover</button>
+                        <button type="button" class="btn-mini" data-tactic-tool="arrow">➜ Seta</button>
+                        <button type="button" id="btnClearArrows" class="btn-mini">Limpar Setas</button>
+                        <button type="button" id="btnResetPositions" class="btn-mini">Resetar Pos.</button>
                     </div>
                 </div>
             </section>
