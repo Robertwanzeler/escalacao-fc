@@ -184,14 +184,14 @@ button {
 }
 
 .room-chip {
-    background: rgba(148, 163, 184, 0.14);
-    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(16, 185, 129, 0.35);
     border-radius: 6px;
     padding: 1px 6px;
     font-size: 10px;
-    font-weight: 700;
-    color: #cbd5e1;
-    max-width: 96px;
+    font-weight: 800;
+    color: #34d399;
+    max-width: 110px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1793,6 +1793,43 @@ button {
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-sm);
     padding: 9px 10px;
+}
+
+.team-page-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.team-page-card.is-active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.35);
+}
+
+.team-crest-circle {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    border: 2px solid #fbbf24;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+}
+
+.team-page-badge {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-size: 9px;
+    font-weight: 800;
+    background: rgba(16, 185, 129, 0.2);
+    color: #34d399;
 }
 
 /* Toast de aviso */

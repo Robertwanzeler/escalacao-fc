@@ -3,7 +3,7 @@ import { autoPickBestLineup, autoPickMixedLineup, drawBalancedTeams, formatDrawF
 import { exportLineupPng, exportPlayerCardPng } from './export.js';
 import { createCloudSync } from './firebase.js';
 import { formatTimer, playWhistleSound } from './match.js';
-import { addSavedRoom, loadUserProfile, removeSavedRoom, saveUserProfile } from './profile.js';
+import { addSavedRoom, ensureRoomInProfile, generateUniqueRoomId, loadUserProfile, removeSavedRoom, saveUserProfile } from './profile.js';
 import {
     buildRoomShareUrl,
     calcPlayerAvg,
@@ -41,7 +41,8 @@ import {
     const isReadOnly = isReadOnlyFromUrl();
     let activeTab = 'pitch';
     let state = loadLocalState(currentRoomId);
-    let userProfile = loadUserProfile();
+    let userProfile = ensureRoomInProfile(loadUserProfile(), currentRoomId, state.teamName);
+    let newTeamDraft = { modality: '11', jerseyTheme: 'royal', base: 'empty' };
     let editingContext = null;
     let viewingCardContext = null;
     let confirmCallback = null;
@@ -126,6 +127,9 @@ import {
         squadStartersTitle: document.getElementById('squadStartersTitle'),
         squadStartersList: document.getElementById('squadStartersList'),
         squadReservesList: document.getElementById('squadReservesList'),
+        btnBackToPitch: document.getElementById('btnBackToPitch'),
+        btnNewTeam: document.getElementById('btnNewTeam'),
+        teamsPageList: document.getElementById('teamsPageList'),
         btnExportJson: document.getElementById('btnExportJson'),
         btnImportJson: document.getElementById('btnImportJson'),
         inputImportJson: document.getElementById('inputImportJson'),
@@ -202,6 +206,14 @@ import {
         selectGoalScorer: document.getElementById('selectGoalScorer'),
         selectGoalAssist: document.getElementById('selectGoalAssist'),
         btnSaveGoal: document.getElementById('btnSaveGoal'),
+
+        // New Team Sheet
+        newTeamSheet: document.getElementById('newTeamSheet'),
+        inputNewTeamName: document.getElementById('inputNewTeamName'),
+        newTeamModality: document.getElementById('newTeamModality'),
+        newTeamJerseyGrid: document.getElementById('newTeamJerseyGrid'),
+        newTeamBase: document.getElementById('newTeamBase'),
+        btnCreateNewTeam: document.getElementById('btnCreateNewTeam'),
 
         // Confirm Sheet
         confirmSheet: document.getElementById('confirmSheet'),
@@ -331,6 +343,7 @@ import {
         if (isReadOnly) return;
         state.updatedAt = Date.now();
         saveLocalState(currentRoomId, state);
+        userProfile = ensureRoomInProfile(userProfile, currentRoomId, state.teamName);
         if (cloud === 'now') {
             cloudSync.pushNow(state);
         } else if (cloud === 'debounce') {
@@ -716,6 +729,62 @@ import {
         }
     }
 
+    function renderTeamsPage() {
+        const rooms = userProfile.savedRooms || [];
+        if (rooms.length === 0) {
+            el.teamsPageList.innerHTML = `<div class="empty-box">Nenhum time cadastrado ainda.</div>`;
+            return;
+        }
+
+        el.teamsPageList.innerHTML = rooms.map(r => {
+            const isActive = r.roomId === currentRoomId;
+            const tState = isActive ? state : loadLocalState(r.roomId);
+            const mod = getActiveModality(tState);
+            const theme = JERSEY_THEMES[tState.jerseyTheme] || JERSEY_THEMES.emerald;
+            const crest = TEAM_CRESTS[tState.teamCrest] || TEAM_CRESTS.shield;
+            const avg = calcTeamAvg(tState).toFixed(1);
+            let activeStarters = 0;
+            for (let i = 0; i < mod.count; i++) {
+                if (tState.starters[i] && tState.starters[i].name) activeStarters++;
+            }
+
+            return `
+                <div class="team-page-card ${isActive ? 'is-active' : ''}">
+                    <div class="card-top">
+                        <div class="team-crest-circle" style="background:linear-gradient(145deg,${theme.start},${theme.end});">
+                            <span>${crest.symbol}</span>
+                        </div>
+                        <div class="card-info">
+                            <div class="card-name">
+                                ${escapeHtml(tState.teamName || r.teamName)}
+                                ${isActive ? '<span class="team-page-badge" style="margin-left:6px;">ATIVO</span>' : ''}
+                            </div>
+                            <div class="card-sub">
+                                <span>${mod.label} • ${tState.formation}</span>
+                                <span>•</span>
+                                <span>${activeStarters}/${mod.count} + ${tState.reserves.length} res</span>
+                            </div>
+                        </div>
+                        <div class="card-avg">${starIconSvg(12)} ${avg}</div>
+                    </div>
+                    <div class="card-actions">
+                        <button type="button" class="btn-card ${isActive ? '' : 'accent'}" data-team-open="${escapeHtml(r.roomId)}">${isActive ? 'Ver Campo' : 'Abrir'}</button>
+                        ${!isReadOnly ? `<button type="button" class="btn-card" data-team-dup="${escapeHtml(r.roomId)}">Duplicar</button>` : ''}
+                        <button type="button" class="btn-card" data-team-link="${escapeHtml(r.roomId)}">Link</button>
+                        ${(!isReadOnly && rooms.length > 1) ? `<button type="button" class="btn-card" style="color:#fca5a5;" data-team-del="${escapeHtml(r.roomId)}">Excluir</button>` : ''}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function setActiveTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+        document.querySelectorAll('.tab-view').forEach(v => v.classList.toggle('active', v.id === `view-${tab}`));
+        renderActiveTab();
+    }
+
     function renderActiveTab() {
         if (activeTab === 'pitch') renderPitch();
         else if (activeTab === 'reserves') renderReserves();
@@ -724,6 +793,7 @@ import {
             renderMatch();
             renderRanking();
         } else if (activeTab === 'squad') renderSquad();
+        else if (activeTab === 'teams') renderTeamsPage();
     }
 
     function renderAll() {
@@ -1221,6 +1291,7 @@ import {
         currentRoomId = nextRoom;
         setRoomInUrl(currentRoomId);
         state = loadLocalState(currentRoomId);
+        userProfile = ensureRoomInProfile(userProfile, currentRoomId, state.teamName);
         drawSelection.clear();
         syncDrawSelectionWithSquad();
         lastDrawResult = null;
@@ -1228,7 +1299,30 @@ import {
         renderAll();
         cloudSync.switchRoom(currentRoomId);
         hideSheet(el.roomSheet);
-        showToast(`Sala alterada: ${currentRoomId}`);
+        showToast(`Time ativo: ${state.teamName}`);
+    }
+
+    function openNewTeamSheet() {
+        if (!guardEditable()) return;
+        newTeamDraft = {
+            modality: state.modality || '11',
+            jerseyTheme: 'royal',
+            base: 'empty'
+        };
+        el.inputNewTeamName.value = '';
+        el.newTeamModality.querySelectorAll('[data-new-mod]').forEach(b => {
+            b.classList.toggle('active', b.dataset.newMod === newTeamDraft.modality);
+        });
+        el.newTeamBase.querySelectorAll('[data-new-base]').forEach(b => {
+            b.classList.toggle('active', b.dataset.newBase === newTeamDraft.base);
+        });
+        el.newTeamJerseyGrid.innerHTML = Object.values(JERSEY_THEMES).map(theme => `
+            <button type="button" class="jersey-option ${theme.id === newTeamDraft.jerseyTheme ? 'active' : ''}" data-new-jersey="${theme.id}">
+                <span class="jersey-mini-svg">${renderJerseySvg({ theme, number: '10', size: 30 })}</span>
+                <span>${theme.label}</span>
+            </button>
+        `).join('');
+        showSheet(el.newTeamSheet);
     }
 
     async function copyTextToClipboard(text, successMsg) {
@@ -1598,11 +1692,131 @@ import {
     // Navegação inferior
     document.querySelectorAll('.nav-item').forEach(btn => {
         btn.addEventListener('click', () => {
-            activeTab = btn.dataset.tab;
-            document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b === btn));
-            document.querySelectorAll('.tab-view').forEach(v => v.classList.toggle('active', v.id === `view-${activeTab}`));
-            renderActiveTab();
+            setActiveTab(btn.dataset.tab);
         });
+    });
+
+    // Página Meus Times
+    el.btnRoomChip.addEventListener('click', () => setActiveTab('teams'));
+    el.btnBackToPitch.addEventListener('click', () => setActiveTab('pitch'));
+    el.btnNewTeam.addEventListener('click', openNewTeamSheet);
+
+    el.newTeamModality.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-new-mod]');
+        if (!btn) return;
+        newTeamDraft.modality = btn.dataset.newMod;
+        el.newTeamModality.querySelectorAll('[data-new-mod]').forEach(b => b.classList.toggle('active', b === btn));
+    });
+
+    el.newTeamBase.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-new-base]');
+        if (!btn) return;
+        newTeamDraft.base = btn.dataset.newBase;
+        el.newTeamBase.querySelectorAll('[data-new-base]').forEach(b => b.classList.toggle('active', b === btn));
+    });
+
+    el.newTeamJerseyGrid.addEventListener('click', (e) => {
+        const opt = e.target.closest('[data-new-jersey]');
+        if (!opt) return;
+        newTeamDraft.jerseyTheme = opt.dataset.newJersey;
+        el.newTeamJerseyGrid.querySelectorAll('[data-new-jersey]').forEach(b => b.classList.toggle('active', b === opt));
+    });
+
+    el.btnCreateNewTeam.addEventListener('click', () => {
+        const name = el.inputNewTeamName.value.trim() || 'Time B';
+        const newRoomId = generateUniqueRoomId(name, userProfile.savedRooms);
+        const mod = MODALITIES[newTeamDraft.modality] || MODALITIES['11'];
+
+        let newState;
+        if (newTeamDraft.base === 'copy') {
+            newState = sanitizeState({
+                ...JSON.parse(JSON.stringify(state)),
+                teamName: name,
+                modality: mod.id,
+                formation: mod.defaultFormation,
+                jerseyTheme: newTeamDraft.jerseyTheme,
+                updatedAt: Date.now()
+            });
+        } else if (newTeamDraft.base === 'default') {
+            newState = sanitizeState({
+                ...getDefaultState(),
+                teamName: name,
+                modality: mod.id,
+                formation: mod.defaultFormation,
+                jerseyTheme: newTeamDraft.jerseyTheme,
+                updatedAt: Date.now()
+            });
+        } else {
+            newState = sanitizeState({
+                teamName: name,
+                modality: mod.id,
+                formation: mod.defaultFormation,
+                jerseyTheme: newTeamDraft.jerseyTheme,
+                pitchSurface: 'auto',
+                teamCrest: 'shield',
+                starters: Array(11).fill(null),
+                reserves: [],
+                stats: {},
+                customPositions: {},
+                tacticArrows: [],
+                updatedAt: Date.now()
+            });
+        }
+
+        saveLocalState(newRoomId, newState);
+        userProfile = addSavedRoom(userProfile, newRoomId, name);
+        hideSheet(el.newTeamSheet);
+        switchToRoom(newRoomId);
+        cloudSync.pushNow(newState);
+        setActiveTab('pitch');
+    });
+
+    el.teamsPageList.addEventListener('click', (e) => {
+        const openBtn = e.target.closest('[data-team-open]');
+        if (openBtn) {
+            const roomId = openBtn.dataset.teamOpen;
+            if (roomId !== currentRoomId) switchToRoom(roomId);
+            setActiveTab('pitch');
+            return;
+        }
+
+        const linkBtn = e.target.closest('[data-team-link]');
+        if (linkBtn) {
+            copyTextToClipboard(buildRoomShareUrl(linkBtn.dataset.teamLink, { readOnly: false }), 'Link do time copiado!');
+            return;
+        }
+
+        const dupBtn = e.target.closest('[data-team-dup]');
+        if (dupBtn) {
+            const srcId = dupBtn.dataset.teamDup;
+            const srcState = srcId === currentRoomId ? state : loadLocalState(srcId);
+            const copyName = `${srcState.teamName || 'Time'} (Cópia)`.slice(0, 28);
+            const newId = generateUniqueRoomId(copyName, userProfile.savedRooms);
+            const cloned = sanitizeState({
+                ...JSON.parse(JSON.stringify(srcState)),
+                teamName: copyName,
+                updatedAt: Date.now()
+            });
+            saveLocalState(newId, cloned);
+            userProfile = addSavedRoom(userProfile, newId, copyName);
+            switchToRoom(newId);
+            cloudSync.pushNow(cloned);
+            setActiveTab('pitch');
+            return;
+        }
+
+        const delBtn = e.target.closest('[data-team-del]');
+        if (delBtn) {
+            const targetId = delBtn.dataset.teamDel;
+            openConfirm('Remover Time da Lista', 'O time será removido da sua lista de Meus Times.', () => {
+                userProfile = removeSavedRoom(userProfile, targetId);
+                if (targetId === currentRoomId && userProfile.savedRooms.length > 0) {
+                    switchToRoom(userProfile.savedRooms[0].roomId);
+                }
+                renderTeamsPage();
+                showToast('Time removido da lista');
+            });
+        }
     });
 
     el.squadStartersList.addEventListener('click', (e) => {
@@ -1833,7 +2047,6 @@ import {
     });
 
     // Salas & Compartilhamento
-    el.btnRoomChip.addEventListener('click', openRoomSheet);
     el.btnShareRoom.addEventListener('click', openRoomSheet);
     el.btnCopyRoomLink.addEventListener('click', () => {
         copyTextToClipboard(buildRoomShareUrl(currentRoomId, { readOnly: false }), 'Link de edição copiado!');
@@ -2165,7 +2378,7 @@ import {
         });
     });
 
-    [el.playerSheet, el.playerCardSheet, el.profileSheet, el.swapSheet, el.roomSheet, el.jerseySheet, el.goalSheet, el.confirmSheet].forEach(sheet => {
+    [el.playerSheet, el.playerCardSheet, el.profileSheet, el.newTeamSheet, el.swapSheet, el.roomSheet, el.jerseySheet, el.goalSheet, el.confirmSheet].forEach(sheet => {
         sheet.addEventListener('click', (e) => {
             if (e.target === sheet) hideSheet(sheet);
         });
@@ -2190,6 +2403,7 @@ import {
         el.btnAutoBest.style.display = 'none';
         el.btnAutoMixed.style.display = 'none';
         el.tacticSideDock.style.display = 'none';
+        el.btnNewTeam.style.display = 'none';
         el.btnAddReserve.style.display = 'none';
         el.btnImportJson.style.display = 'none';
         el.btnResetDefault.style.display = 'none';

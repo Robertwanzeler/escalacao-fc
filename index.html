@@ -29,8 +29,8 @@
                         <span id="statusDot" class="status-dot online"></span>
                         <span id="statusText">Salvo local</span>
                         <span>•</span>
-                        <button type="button" id="btnRoomChip" class="room-chip" title="Gerenciar sala e link">
-                            <span id="roomChipLabel">Principal</span>
+                        <button type="button" id="btnRoomChip" class="room-chip" title="Ver e criar outros times">
+                            <span id="roomChipLabel">Principal</span> ▾
                         </button>
                         <span>•</span>
                         <span id="countText">11/11</span>
@@ -282,6 +282,20 @@
                         <button type="button" id="btnResetDefault" class="btn-outline-muted">Restaurar Padrão</button>
                         <button type="button" id="btnClearAll" class="btn-outline-danger">Limpar Tudo</button>
                     </div>
+                </div>
+            </section>
+
+            <!-- PÁGINA: MEUS TIMES (MÚLTIPLAS ESCALAÇÕES) -->
+            <section id="view-teams" class="tab-view">
+                <div class="list-container">
+                    <div class="section-header">
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <button type="button" id="btnBackToPitch" class="btn-mini">← Campo</button>
+                            <span class="section-title">Meus Times</span>
+                        </div>
+                        <button type="button" id="btnNewTeam" class="btn-primary-sm">+ Novo Time</button>
+                    </div>
+                    <div id="teamsPageList" class="cards-stack"></div>
                 </div>
             </section>
         </main>
@@ -606,6 +620,50 @@
                     <button type="button" id="btnSaveCurrentRoom" class="btn-mini">+ Salvar Atual</button>
                 </div>
                 <div id="savedRoomsList" class="cards-stack"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BOTTOM SHEET: CRIAR NOVO TIME -->
+    <div id="newTeamSheet" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="newTeamSheetTitle">
+        <div class="sheet-panel">
+            <div class="sheet-handle"></div>
+            <div class="sheet-header">
+                <div>
+                    <div id="newTeamSheetTitle" class="sheet-title">Novo Time / Escalação</div>
+                    <div class="sheet-subtitle">Crie outra página de escalação independente</div>
+                </div>
+                <button type="button" class="sheet-close" data-close="newTeamSheet" aria-label="Fechar">×</button>
+            </div>
+            <div class="sheet-body">
+                <div class="field-group">
+                    <label class="field-label" for="inputNewTeamName">Nome do Time</label>
+                    <input type="text" id="inputNewTeamName" class="field-input" placeholder="Ex: Time B ou Racha Quinta" maxlength="28">
+                </div>
+                <div class="field-group">
+                    <span class="field-label">Modalidade</span>
+                    <div class="foot-selector" id="newTeamModality">
+                        <button type="button" class="role-opt active" data-new-mod="11">Campo 11</button>
+                        <button type="button" class="role-opt" data-new-mod="7">Fut7</button>
+                        <button type="button" class="role-opt" data-new-mod="5">Futsal</button>
+                    </div>
+                </div>
+                <div class="field-group">
+                    <span class="field-label">Uniforme</span>
+                    <div id="newTeamJerseyGrid" class="jersey-grid"></div>
+                </div>
+                <div class="field-group">
+                    <span class="field-label">Escalação Inicial</span>
+                    <div class="foot-selector" id="newTeamBase">
+                        <button type="button" class="role-opt active" data-new-base="empty">Time Vazio</button>
+                        <button type="button" class="role-opt" data-new-base="default">Padrão</button>
+                        <button type="button" class="role-opt" data-new-base="copy">Copiar Atual</button>
+                    </div>
+                </div>
+            </div>
+            <div class="sheet-footer">
+                <button type="button" class="btn-secondary" data-close="newTeamSheet">Cancelar</button>
+                <button type="button" id="btnCreateNewTeam" class="btn-save">Criar Time</button>
             </div>
         </div>
     </div>

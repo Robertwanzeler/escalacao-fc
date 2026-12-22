@@ -86,3 +86,39 @@ export function removeSavedRoom(profile, roomId) {
         savedRooms: clean.savedRooms.filter(r => r.roomId !== cleanRoom)
     });
 }
+
+export function ensureRoomInProfile(profile, roomId, teamName) {
+    const cleanRoom = sanitizeRoomId(roomId);
+    const clean = sanitizeProfile(profile);
+    const idx = clean.savedRooms.findIndex(r => r.roomId === cleanRoom);
+    const nextRooms = [...clean.savedRooms];
+    const nextName = (teamName || cleanRoom).trim().slice(0, 28);
+
+    if (idx >= 0) {
+        if (nextRooms[idx].teamName === nextName) return clean;
+        nextRooms[idx] = { ...nextRooms[idx], teamName: nextName };
+    } else {
+        nextRooms.push({
+            roomId: cleanRoom,
+            teamName: nextName,
+            savedAt: Date.now()
+        });
+    }
+    return saveUserProfile({
+        ...clean,
+        savedRooms: nextRooms.slice(0, 20)
+    });
+}
+
+export function generateUniqueRoomId(baseName, existingRooms = []) {
+    const rawSlug = sanitizeRoomId(baseName || 'novo-time');
+    const base = rawSlug === 'time_principal' ? 'novo-time' : rawSlug;
+    const used = new Set((existingRooms || []).map(r => r.roomId));
+    if (!used.has(base)) return base;
+
+    for (let i = 2; i < 100; i++) {
+        const candidate = `${base.slice(0, 28)}-${i}`;
+        if (!used.has(candidate)) return candidate;
+    }
+    return `${base.slice(0, 22)}-${Date.now().toString(36).slice(-5)}`;
+}
