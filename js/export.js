@@ -1,5 +1,5 @@
-import { JERSEY_THEMES } from './config.js';
-import { calcPlayerAvg, calcTeamAvg, getActiveModality, getActiveSlots } from './state.js';
+import { JERSEY_THEMES, TEAM_CRESTS } from './config.js';
+import { calcPlayerAvg, calcTeamAvg, getActiveModality, getActiveSlots, resolvePitchSurface } from './state.js';
 
 // =========================================================================
 // EXPORTAÇÃO DA ESCALAÇÃO COMO IMAGEM PNG PRO (1080x1440 — 100% OFFLINE)
@@ -151,21 +151,24 @@ export async function exportLineupPng(state) {
     const mod = getActiveModality(state);
     const slots = getActiveSlots(state);
     const theme = JERSEY_THEMES[state.jerseyTheme] || JERSEY_THEMES.emerald;
+    const crest = TEAM_CRESTS[state.teamCrest] || TEAM_CRESTS.shield;
     const teamAvg = calcTeamAvg(state).toFixed(1);
-    const isFutsal = mod.id === '5';
+    const surface = resolvePitchSurface(state);
+    const isFutsal = surface === 'futsal-blue' || surface === 'futsal-wood';
+    const isWood = surface === 'futsal-wood';
 
     // 1. Fundo geral + brilho radial esportivo no topo
     ctx.fillStyle = '#090d16';
     ctx.fillRect(0, 0, W, H);
 
     const glow = ctx.createRadialGradient(W * 0.3, 40, 20, W * 0.3, 40, 560);
-    glow.addColorStop(0, isFutsal ? 'rgba(37, 99, 235, 0.22)' : 'rgba(16, 185, 129, 0.2)');
+    glow.addColorStop(0, isWood ? 'rgba(234, 88, 12, 0.24)' : (isFutsal ? 'rgba(37, 99, 235, 0.22)' : 'rgba(16, 185, 129, 0.2)'));
     glow.addColorStop(1, 'rgba(9, 13, 22, 0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, W, 240);
 
     // 2. Cabeçalho Pro
-    // Escudo minimalista
+    // Escudo com símbolo selecionado
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(82, 42);
@@ -187,7 +190,7 @@ export async function exportLineupPng(state) {
     ctx.font = '900 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('★', 82, 84);
+    ctx.fillText(crest.symbol, 82, 84);
     ctx.restore();
 
     ctx.fillStyle = '#f8fafc';
@@ -240,7 +243,7 @@ export async function exportLineupPng(state) {
 
     if (isFutsal) {
         roundRect(ctx, pitchX - 12, pitchY - 12, pitchW + 24, pitchH + 24, 38);
-        ctx.fillStyle = '#0f2547';
+        ctx.fillStyle = isWood ? '#451a03' : '#0f2547';
         ctx.fill();
     }
 
@@ -248,7 +251,14 @@ export async function exportLineupPng(state) {
     roundRect(ctx, pitchX, pitchY, pitchW, pitchH, 32);
     ctx.clip();
 
-    if (isFutsal) {
+    if (isWood) {
+        const plankCount = 12;
+        const plankW = pitchW / plankCount;
+        for (let i = 0; i < plankCount; i++) {
+            ctx.fillStyle = i % 2 === 0 ? '#c26a27' : '#b45f20';
+            ctx.fillRect(pitchX + i * plankW, pitchY, plankW + 1, pitchH);
+        }
+    } else if (isFutsal) {
         const courtGrad = ctx.createLinearGradient(0, pitchY, 0, pitchY + pitchH);
         courtGrad.addColorStop(0, '#1d4ed8');
         courtGrad.addColorStop(0.5, '#1e40af');
@@ -256,10 +266,10 @@ export async function exportLineupPng(state) {
         ctx.fillStyle = courtGrad;
         ctx.fillRect(pitchX, pitchY, pitchW, pitchH);
     } else {
-        const stripeCount = mod.id === '7' ? 8 : 10;
+        const stripeCount = surface === 'society' ? 8 : 10;
         const stripeH = pitchH / stripeCount;
-        const c1 = mod.id === '7' ? '#15803d' : '#166534';
-        const c2 = mod.id === '7' ? '#166534' : '#14532d';
+        const c1 = surface === 'society' ? '#15803d' : '#166534';
+        const c2 = surface === 'society' ? '#166534' : '#14532d';
         for (let i = 0; i < stripeCount; i++) {
             ctx.fillStyle = i % 2 === 0 ? c1 : c2;
             ctx.fillRect(pitchX, pitchY + i * stripeH, pitchW, stripeH + 1);

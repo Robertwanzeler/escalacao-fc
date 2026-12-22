@@ -1,7 +1,8 @@
-import { DEFAULT_ROOM_ID, JERSEY_THEMES, MODALITIES } from './config.js';
-import { drawBalancedTeams, formatDrawForWhatsApp } from './draw.js';
+import { DEFAULT_ROOM_ID, JERSEY_THEMES, MODALITIES, PITCH_SURFACES, TEAM_CRESTS } from './config.js';
+import { autoPickBestLineup, drawBalancedTeams, formatDrawForWhatsApp } from './draw.js';
 import { exportLineupPng } from './export.js';
 import { createCloudSync } from './firebase.js';
+import { formatTimer, playWhistleSound } from './match.js';
 import {
     buildRoomShareUrl,
     calcPlayerAvg,
@@ -14,8 +15,12 @@ import {
     getPlayerSkills,
     getRoomIdFromUrl,
     getSkillDefs,
+    getSortedRanking,
+    isReadOnlyFromUrl,
     loadLocalState,
     normalizeSkills,
+    recordPlayerStat,
+    resolvePitchSurface,
     sanitizeRoomId,
     sanitizeState,
     saveLocalState,
@@ -26,6 +31,7 @@ import {
     'use strict';
 
     let currentRoomId = getRoomIdFromUrl();
+    const isReadOnly = isReadOnlyFromUrl();
     let state = loadLocalState(currentRoomId);
     let editingContext = null;
     let confirmCallback = null;
@@ -34,8 +40,18 @@ import {
     let lastDrawResult = null;
     let dragState = null;
 
+    // Estado do Modo Jogo & Ranking
+    let matchPresetSeconds = 600;
+    let matchTimerSeconds = 600;
+    let matchIntervalId = null;
+    let matchScore = { A: 0, B: 0, log: [] };
+    let pendingGoalTeam = null;
+    let rankingSortBy = 'mvp';
+
     const el = {
+        teamCrestBadge: document.getElementById('teamCrestBadge'),
         teamNameInput: document.getElementById('teamNameInput'),
+        readOnlyBanner: document.getElementById('readOnlyBanner'),
         statusDot: document.getElementById('statusDot'),
         statusText: document.getElementById('statusText'),
         btnRoomChip: document.getElementById('btnRoomChip'),
@@ -50,6 +66,7 @@ import {
 
         pitchContainer: document.getElementById('pitchContainer'),
         pitchPlayers: document.getElementById('pitchPlayers'),
+        btnAutoBest: document.getElementById('btnAutoBest'),
 
         reservesTitle: document.getElementById('reservesTitle'),
         reservesList: document.getElementById('reservesList'),
@@ -63,6 +80,21 @@ import {
         drawResultBox: document.getElementById('drawResultBox'),
         drawTeamsGrid: document.getElementById('drawTeamsGrid'),
         btnCopyDraw: document.getElementById('btnCopyDraw'),
+
+        // Match & Ranking
+        timerPresets: document.getElementById('timerPresets'),
+        matchTimerDisplay: document.getElementById('matchTimerDisplay'),
+        btnTimerToggle: document.getElementById('btnTimerToggle'),
+        btnTimerReset: document.getElementById('btnTimerReset'),
+        btnWhistle: document.getElementById('btnWhistle'),
+        btnResetMatch: document.getElementById('btnResetMatch'),
+        scoreAVal: document.getElementById('scoreAVal'),
+        scoreBVal: document.getElementById('scoreBVal'),
+        matchGoalLog: document.getElementById('matchGoalLog'),
+        rankingSortBar: document.getElementById('rankingSortBar'),
+        rankingList: document.getElementById('rankingList'),
+        btnAddPresence: document.getElementById('btnAddPresence'),
+        btnResetRanking: document.getElementById('btnResetRanking'),
 
         squadStartersTitle: document.getElementById('squadStartersTitle'),
         squadStartersList: document.getElementById('squadStartersList'),
@@ -100,13 +132,23 @@ import {
         roomSheet: document.getElementById('roomSheet'),
         roomCurrentName: document.getElementById('roomCurrentName'),
         btnCopyRoomLink: document.getElementById('btnCopyRoomLink'),
+        btnCopyReadOnlyLink: document.getElementById('btnCopyReadOnlyLink'),
         inputRoomCode: document.getElementById('inputRoomCode'),
         btnJoinRoom: document.getElementById('btnJoinRoom'),
         btnRandomRoom: document.getElementById('btnRandomRoom'),
 
-        // Jersey Sheet
+        // Visual Sheet (Uniforme, Piso, Escudo)
         jerseySheet: document.getElementById('jerseySheet'),
         jerseyOptionsGrid: document.getElementById('jerseyOptionsGrid'),
+        surfaceOptionsGrid: document.getElementById('surfaceOptionsGrid'),
+        crestOptionsGrid: document.getElementById('crestOptionsGrid'),
+
+        // Goal Sheet
+        goalSheet: document.getElementById('goalSheet'),
+        goalSheetSubtitle: document.getElementById('goalSheetSubtitle'),
+        selectGoalScorer: document.getElementById('selectGoalScorer'),
+        selectGoalAssist: document.getElementById('selectGoalAssist'),
+        btnSaveGoal: document.getElementById('btnSaveGoal'),
 
         // Confirm Sheet
         confirmSheet: document.getElementById('confirmSheet'),
@@ -226,7 +268,14 @@ import {
         root.setProperty('--jersey-text', theme.text);
     }
 
+    function guardEditable() {
+        if (!isReadOnly) return true;
+        showToast('Modo somente leitura');
+        return false;
+    }
+
     function persistState({ cloud = 'now' } = {}) {
+        if (isReadOnly) return;
         state.updatedAt = Date.now();
         saveLocalState(currentRoomId, state);
         if (cloud === 'now') {
@@ -250,6 +299,7 @@ import {
             if (state.starters[i] && state.starters[i].name) startersCount++;
         }
 
+        el.teamCrestBadge.textContent = (TEAM_CRESTS[state.teamCrest] || TEAM_CRESTS.shield).symbol;
         el.roomChipLabel.textContent = currentRoomId === DEFAULT_ROOM_ID ? 'Principal' : currentRoomId;
         el.countText.textContent = `${startersCount}/${mod.count} • ${state.reserves.length} res`;
         el.overallRating.textContent = calcTeamAvg(state).toFixed(1);
@@ -270,6 +320,7 @@ import {
         const slots = getActiveSlots(state);
         const theme = JERSEY_THEMES[state.jerseyTheme] || JERSEY_THEMES.emerald;
         el.pitchContainer.dataset.modality = state.modality || '11';
+        el.pitchContainer.dataset.surface = resolvePitchSurface(state);
         let html = '';
 
         slots.forEach((slot, idx) => {
@@ -534,12 +585,52 @@ import {
             renderTeamCard('Time B', '#60a5fa', lastDrawResult.teamB, lastDrawResult.avgB);
     }
 
+    function renderMatch() {
+        el.matchTimerDisplay.textContent = formatTimer(matchTimerSeconds);
+        el.btnTimerToggle.textContent = matchIntervalId ? 'Pausar' : 'Iniciar';
+        el.scoreAVal.textContent = String(matchScore.A);
+        el.scoreBVal.textContent = String(matchScore.B);
+
+        if (matchScore.log.length === 0) {
+            el.matchGoalLog.innerHTML = '';
+        } else {
+            el.matchGoalLog.innerHTML = matchScore.log.slice(-6).reverse().map(item => `
+                <div>⚽ <strong>Time ${item.team}</strong> (${item.time}) — ${escapeHtml(item.scorer)}${item.assist ? ` (Assist: ${escapeHtml(item.assist)})` : ''}</div>
+            `).join('');
+        }
+    }
+
+    function renderRanking() {
+        const rows = getSortedRanking(state, rankingSortBy);
+        el.rankingSortBar.querySelectorAll('[data-rank-sort]').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.rankSort === rankingSortBy);
+        });
+
+        if (rows.length === 0) {
+            el.rankingList.innerHTML = `<div class="empty-box" style="padding:16px;">Nenhum dado registrado ainda. Marque gols no placar ou clique em <strong>+ Presença Hoje</strong>.</div>`;
+            return;
+        }
+
+        const medals = ['🥇', '🥈', '🥉'];
+        el.rankingList.innerHTML = rows.map((r, i) => `
+            <div class="ranking-row">
+                <div class="ranking-left">
+                    <span class="ranking-pos">${medals[i] || `${i + 1}º`}</span>
+                    <span style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.name)}</span>
+                </div>
+                <div class="ranking-stats">${r.goals}G • ${r.assists}A • ${r.games}J • <span style="color:#fbbf24;">${r.mvp}pts</span></div>
+            </div>
+        `).join('');
+    }
+
     function renderAll() {
         applyJerseyTheme();
         renderHeader();
         renderPitch();
         renderReserves();
         renderDraw();
+        renderMatch();
+        renderRanking();
         renderSquad();
     }
 
@@ -609,6 +700,7 @@ import {
     }
 
     function openStarterEditor(index) {
+        if (!guardEditable()) return;
         const slot = getActiveSlots(state)[index];
         const player = state.starters[index];
         const isGk = index === 0;
@@ -638,6 +730,7 @@ import {
     }
 
     function openReserveEditor(index) {
+        if (!guardEditable()) return;
         const isNew = index === null || index === undefined;
         const res = isNew ? null : state.reserves[index];
         const prefRole = res ? res.prefRole : 'MEI';
@@ -789,6 +882,7 @@ import {
     }
 
     function openSwapForReserve(reserveIndex) {
+        if (!guardEditable()) return;
         const res = state.reserves[reserveIndex];
         if (!res) return;
         const slots = getActiveSlots(state);
@@ -899,12 +993,27 @@ import {
     }
 
     function openJerseySheet() {
+        if (!guardEditable()) return;
         el.jerseyOptionsGrid.innerHTML = Object.values(JERSEY_THEMES).map(theme => `
             <button type="button" class="jersey-option ${theme.id === state.jerseyTheme ? 'active' : ''}" data-jersey-id="${theme.id}">
                 <span class="jersey-mini-svg">${renderJerseySvg({ theme, number: '10', size: 34 })}</span>
                 <span>${theme.label}</span>
             </button>
         `).join('');
+
+        el.surfaceOptionsGrid.innerHTML = Object.values(PITCH_SURFACES).map(surf => `
+            <button type="button" class="jersey-option ${(state.pitchSurface || 'auto') === surf.id ? 'active' : ''}" data-surface-id="${surf.id}">
+                <span>${surf.label}</span>
+            </button>
+        `).join('');
+
+        el.crestOptionsGrid.innerHTML = Object.values(TEAM_CRESTS).map(crest => `
+            <button type="button" class="crest-option ${(state.teamCrest || 'shield') === crest.id ? 'active' : ''}" data-crest-id="${crest.id}">
+                <span style="font-size:20px;">${crest.symbol}</span>
+                <span>${crest.label}</span>
+            </button>
+        `).join('');
+
         showSheet(el.jerseySheet);
     }
 
@@ -932,6 +1041,10 @@ import {
     el.pitchPlayers.addEventListener('pointerdown', (e) => {
         const node = e.target.closest('.player-node');
         if (!node || e.button !== 0) return;
+        if (isReadOnly) {
+            showToast('Modo somente leitura');
+            return;
+        }
 
         const index = Number(node.dataset.starterIndex);
         const slots = getActiveSlots(state);
@@ -1010,13 +1123,14 @@ import {
     // EVENTOS GERAIS
     // =========================================================================
     el.teamNameInput.addEventListener('input', () => {
+        if (!guardEditable()) return;
         state.teamName = el.teamNameInput.value || 'Meu Time FC';
         persistState({ cloud: 'debounce' });
     });
 
     el.modalityBar.addEventListener('click', (e) => {
         const btn = e.target.closest('.modality-btn');
-        if (!btn) return;
+        if (!btn || !guardEditable()) return;
         const nextMod = btn.dataset.modality;
         if (!MODALITIES[nextMod] || state.modality === nextMod) return;
         state.modality = nextMod;
@@ -1029,7 +1143,7 @@ import {
 
     el.formationBar.addEventListener('click', (e) => {
         const btn = e.target.closest('.formation-btn');
-        if (!btn) return;
+        if (!btn || !guardEditable()) return;
         const form = btn.dataset.formation;
         const mod = getActiveModality(state);
         if (mod.formations[form] && state.formation !== form) {
@@ -1038,6 +1152,15 @@ import {
             renderAll();
             showToast(`Formação alterada para ${form}`);
         }
+    });
+
+    el.btnAutoBest.addEventListener('click', () => {
+        if (!guardEditable()) return;
+        state = autoPickBestLineup(state);
+        syncDrawSelectionWithSquad();
+        persistState({ cloud: 'now' });
+        renderAll();
+        showToast('Melhor time escalado automaticamente!');
     });
 
     // Navegação inferior
@@ -1117,7 +1240,10 @@ import {
     el.btnRoomChip.addEventListener('click', openRoomSheet);
     el.btnShareRoom.addEventListener('click', openRoomSheet);
     el.btnCopyRoomLink.addEventListener('click', () => {
-        copyTextToClipboard(buildRoomShareUrl(currentRoomId), 'Link da sala copiado!');
+        copyTextToClipboard(buildRoomShareUrl(currentRoomId, { readOnly: false }), 'Link de edição copiado!');
+    });
+    el.btnCopyReadOnlyLink.addEventListener('click', () => {
+        copyTextToClipboard(buildRoomShareUrl(currentRoomId, { readOnly: true }), 'Link somente leitura copiado!');
     });
     el.btnJoinRoom.addEventListener('click', () => {
         const val = el.inputRoomCode.value.trim();
@@ -1132,7 +1258,7 @@ import {
         switchToRoom(code);
     });
 
-    // Uniforme
+    // Uniforme, Piso e Escudo
     el.btnJerseyPicker.addEventListener('click', openJerseySheet);
     el.jerseyOptionsGrid.addEventListener('click', (e) => {
         const opt = e.target.closest('[data-jersey-id]');
@@ -1142,9 +1268,175 @@ import {
             state.jerseyTheme = id;
             persistState({ cloud: 'now' });
             renderAll();
-            hideSheet(el.jerseySheet);
+            openJerseySheet();
             showToast(`Uniforme: ${JERSEY_THEMES[id].label}`);
         }
+    });
+
+    el.surfaceOptionsGrid.addEventListener('click', (e) => {
+        const opt = e.target.closest('[data-surface-id]');
+        if (!opt) return;
+        const id = opt.dataset.surfaceId;
+        if (PITCH_SURFACES[id]) {
+            state.pitchSurface = id;
+            persistState({ cloud: 'now' });
+            renderAll();
+            openJerseySheet();
+            showToast(`Piso: ${PITCH_SURFACES[id].label}`);
+        }
+    });
+
+    el.crestOptionsGrid.addEventListener('click', (e) => {
+        const opt = e.target.closest('[data-crest-id]');
+        if (!opt) return;
+        const id = opt.dataset.crestId;
+        if (TEAM_CRESTS[id]) {
+            state.teamCrest = id;
+            persistState({ cloud: 'now' });
+            renderAll();
+            openJerseySheet();
+            showToast(`Escudo: ${TEAM_CRESTS[id].label}`);
+        }
+    });
+
+    // Modo Jogo (Cronômetro, Placar, Gols e Ranking)
+    el.timerPresets.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-timer-min]');
+        if (!btn) return;
+        const mins = Number(btn.dataset.timerMin);
+        if (!mins) return;
+        clearInterval(matchIntervalId);
+        matchIntervalId = null;
+        matchPresetSeconds = mins * 60;
+        matchTimerSeconds = matchPresetSeconds;
+        el.timerPresets.querySelectorAll('[data-timer-min]').forEach(b => b.classList.toggle('active', b === btn));
+        renderMatch();
+    });
+
+    el.btnTimerToggle.addEventListener('click', () => {
+        if (matchIntervalId) {
+            clearInterval(matchIntervalId);
+            matchIntervalId = null;
+            renderMatch();
+            return;
+        }
+        if (matchTimerSeconds <= 0) {
+            matchTimerSeconds = matchPresetSeconds;
+        }
+        matchIntervalId = setInterval(() => {
+            matchTimerSeconds = Math.max(0, matchTimerSeconds - 1);
+            renderMatch();
+            if (matchTimerSeconds === 0) {
+                clearInterval(matchIntervalId);
+                matchIntervalId = null;
+                playWhistleSound();
+                renderMatch();
+                showToast('Fim de jogo!');
+            }
+        }, 1000);
+        renderMatch();
+    });
+
+    el.btnTimerReset.addEventListener('click', () => {
+        clearInterval(matchIntervalId);
+        matchIntervalId = null;
+        matchTimerSeconds = matchPresetSeconds;
+        renderMatch();
+    });
+
+    el.btnWhistle.addEventListener('click', () => {
+        playWhistleSound();
+    });
+
+    document.querySelectorAll('[data-score-team]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const team = btn.dataset.scoreTeam;
+            const delta = Number(btn.dataset.scoreDelta);
+            if (delta < 0) {
+                matchScore[team] = Math.max(0, matchScore[team] + delta);
+                renderMatch();
+                return;
+            }
+            if (!guardEditable()) return;
+            pendingGoalTeam = team;
+            el.goalSheetSubtitle.textContent = `Time ${team}`;
+            const pool = getAllSquadPool();
+            const opts = ['<option value="">Gol sem autor</option>']
+                .concat(pool.map(p => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.name)}</option>`))
+                .join('');
+            el.selectGoalScorer.innerHTML = opts;
+            el.selectGoalAssist.innerHTML = '<option value="">Sem assistência</option>' +
+                pool.map(p => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.name)}</option>`).join('');
+            showSheet(el.goalSheet);
+        });
+    });
+
+    el.btnSaveGoal.addEventListener('click', () => {
+        if (!pendingGoalTeam) return;
+        const scorer = el.selectGoalScorer.value;
+        const assist = el.selectGoalAssist.value;
+        matchScore[pendingGoalTeam] += 1;
+        matchScore.log.push({
+            team: pendingGoalTeam,
+            time: formatTimer(matchTimerSeconds),
+            scorer: scorer || 'Gol da equipe',
+            assist: assist && assist !== scorer ? assist : ''
+        });
+        if (scorer) {
+            recordPlayerStat(state, scorer, { goals: 1 });
+        }
+        if (assist && assist !== scorer) {
+            recordPlayerStat(state, assist, { assists: 1 });
+        }
+        if (scorer || assist) {
+            persistState({ cloud: 'now' });
+        }
+        pendingGoalTeam = null;
+        hideSheet(el.goalSheet);
+        renderMatch();
+        renderRanking();
+        showToast('Gol registrado!');
+    });
+
+    el.btnResetMatch.addEventListener('click', () => {
+        matchScore = { A: 0, B: 0, log: [] };
+        renderMatch();
+        showToast('Placar zerado');
+    });
+
+    el.rankingSortBar.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-rank-sort]');
+        if (!btn) return;
+        rankingSortBy = btn.dataset.rankSort;
+        renderRanking();
+    });
+
+    el.btnAddPresence.addEventListener('click', () => {
+        if (!guardEditable()) return;
+        const pool = getAllSquadPool().filter(p => drawSelection.has(p.uid));
+        const list = pool.length > 0 ? pool : getAllSquadPool();
+        if (list.length === 0) {
+            showToast('Nenhum jogador cadastrado');
+            return;
+        }
+        list.forEach(p => recordPlayerStat(state, p.name, { games: 1 }));
+        persistState({ cloud: 'now' });
+        renderRanking();
+        showToast(`Presença registrada para ${list.length} jogadores!`);
+    });
+
+    el.btnResetRanking.addEventListener('click', () => {
+        if (!guardEditable()) return;
+        openConfirm(
+            'Zerar Ranking da Pelada',
+            'Todos os gols, assistências e presenças registrados serão apagados.',
+            () => {
+                state.stats = {};
+                persistState({ cloud: 'now' });
+                renderRanking();
+                showToast('Ranking zerado');
+            }
+        );
     });
 
     // Exportar PNG
@@ -1230,6 +1522,7 @@ import {
 
     // Restaurar / Limpar
     el.btnResetDefault.addEventListener('click', () => {
+        if (!guardEditable()) return;
         openConfirm(
             'Restaurar Elenco Padrão',
             'Isso vai substituir o time atual pelos 11 titulares e 5 reservas de exemplo.',
@@ -1245,6 +1538,7 @@ import {
     });
 
     el.btnClearAll.addEventListener('click', () => {
+        if (!guardEditable()) return;
         openConfirm(
             'Limpar Toda a Escalação',
             'Todos os titulares e reservas serão removidos.',
@@ -1275,7 +1569,7 @@ import {
         });
     });
 
-    [el.playerSheet, el.swapSheet, el.roomSheet, el.jerseySheet, el.confirmSheet].forEach(sheet => {
+    [el.playerSheet, el.swapSheet, el.roomSheet, el.jerseySheet, el.goalSheet, el.confirmSheet].forEach(sheet => {
         sheet.addEventListener('click', (e) => {
             if (e.target === sheet) hideSheet(sheet);
         });
@@ -1292,6 +1586,18 @@ import {
     // =========================================================================
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    if (isReadOnly) {
+        el.readOnlyBanner.style.display = 'block';
+        el.teamNameInput.readOnly = true;
+        el.btnAutoBest.style.display = 'none';
+        el.btnAddReserve.style.display = 'none';
+        el.btnImportJson.style.display = 'none';
+        el.btnResetDefault.style.display = 'none';
+        el.btnClearAll.style.display = 'none';
+        el.btnAddPresence.style.display = 'none';
+        el.btnResetRanking.style.display = 'none';
     }
 
     syncDrawSelectionWithSquad();

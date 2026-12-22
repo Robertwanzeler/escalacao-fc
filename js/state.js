@@ -5,7 +5,9 @@ import {
     LEGACY_LOCAL_STORAGE_KEY,
     LOCAL_STORAGE_PREFIX,
     MODALITIES,
-    OUTFIELD_SKILLS
+    OUTFIELD_SKILLS,
+    PITCH_SURFACES,
+    TEAM_CRESTS
 } from './config.js';
 
 export function getSkillDefs(isGk) {
@@ -96,6 +98,9 @@ export function getDefaultState() {
         modality: '11',
         formation: '4-3-3',
         jerseyTheme: 'emerald',
+        pitchSurface: 'auto',
+        teamCrest: 'shield',
+        stats: {},
         starters: [
             makePlayerRecord({ name: 'Alisson', number: 1, isGk: true, skillsGk: { ref: 5, ela: 5, man: 4, rep: 4, pos: 5, sai: 4 } }),
             makePlayerRecord({ name: 'Guilherme', number: 6, isGk: false, skillsOutfield: { vel: 4, chu: 3, pas: 4, dri: 4, def: 4, fis: 3 } }),
@@ -128,6 +133,22 @@ export function sanitizeState(raw) {
     const modDef = MODALITIES[modality];
     const formation = modDef.formations[raw.formation] ? raw.formation : modDef.defaultFormation;
     const jerseyTheme = JERSEY_THEMES[raw.jerseyTheme] ? raw.jerseyTheme : 'emerald';
+    const pitchSurface = PITCH_SURFACES[raw.pitchSurface] ? raw.pitchSurface : 'auto';
+    const teamCrest = TEAM_CRESTS[raw.teamCrest] ? raw.teamCrest : 'shield';
+
+    const stats = {};
+    if (raw.stats && typeof raw.stats === 'object') {
+        Object.entries(raw.stats).forEach(([key, val]) => {
+            if (!val || typeof val !== 'object' || !val.name) return;
+            const cleanKey = String(key).slice(0, 32);
+            stats[cleanKey] = {
+                name: String(val.name).slice(0, 24),
+                goals: Math.max(0, parseInt(val.goals, 10) || 0),
+                assists: Math.max(0, parseInt(val.assists, 10) || 0),
+                games: Math.max(0, parseInt(val.games, 10) || 0)
+            };
+        });
+    }
 
     const rawStarters = Array.isArray(raw.starters) ? raw.starters : [];
     const starters = Array.from({ length: 11 }, (_, idx) => {
@@ -183,10 +204,63 @@ export function sanitizeState(raw) {
         modality,
         formation,
         jerseyTheme,
+        pitchSurface,
+        teamCrest,
+        stats,
         starters,
         reserves,
         updatedAt: Number(raw.updatedAt) || 0
     };
+}
+
+export function resolvePitchSurface(state) {
+    if (state?.pitchSurface && state.pitchSurface !== 'auto' && PITCH_SURFACES[state.pitchSurface]) {
+        return state.pitchSurface;
+    }
+    if (state?.modality === '5') return 'futsal-blue';
+    if (state?.modality === '7') return 'society';
+    return 'stadium';
+}
+
+export function isReadOnlyFromUrl() {
+    if (typeof window === 'undefined') return false;
+    try {
+        const val = new URLSearchParams(window.location.search).get('view');
+        return val === '1' || val === 'true';
+    } catch {
+        return false;
+    }
+}
+
+export function recordPlayerStat(state, playerName, { goals = 0, assists = 0, games = 0 } = {}) {
+    if (!state || !playerName || !String(playerName).trim()) return;
+    if (!state.stats || typeof state.stats !== 'object') state.stats = {};
+    const cleanName = String(playerName).trim().slice(0, 24);
+    const key = cleanName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-');
+    if (!key) return;
+    const current = state.stats[key] || { name: cleanName, goals: 0, assists: 0, games: 0 };
+    current.name = cleanName;
+    current.goals = Math.max(0, current.goals + goals);
+    current.assists = Math.max(0, current.assists + assists);
+    current.games = Math.max(0, current.games + games);
+    state.stats[key] = current;
+}
+
+export function getSortedRanking(state, sortBy = 'mvp') {
+    const entries = Object.entries(state?.stats || {}).map(([key, item]) => ({
+        key,
+        name: item.name,
+        goals: item.goals || 0,
+        assists: item.assists || 0,
+        games: item.games || 0,
+        mvp: (item.goals || 0) * 3 + (item.assists || 0) * 2 + (item.games || 0)
+    }));
+
+    return entries.sort((a, b) => {
+        if (b[sortBy] !== a[sortBy]) return b[sortBy] - a[sortBy];
+        if (b.mvp !== a.mvp) return b.mvp - a.mvp;
+        return a.name.localeCompare(b.name, 'pt-BR');
+    });
 }
 
 export function sanitizeRoomId(raw) {
@@ -225,14 +299,26 @@ export function setRoomInUrl(roomId) {
     window.history.replaceState({}, '', url.toString());
 }
 
-export function buildRoomShareUrl(roomId) {
-    if (typeof window === 'undefined') return `?sala=${sanitizeRoomId(roomId)}`;
+export function buildRoomShareUrl(roomId, { readOnly = false } = {}) {
+    if (typeof window === 'undefined') {
+        const clean = sanitizeRoomId(roomId);
+        const params = new URLSearchParams();
+        if (clean !== DEFAULT_ROOM_ID) params.set('sala', clean);
+        if (readOnly) params.set('view', '1');
+        const q = params.toString();
+        return q ? `?${q}` : '?';
+    }
     const clean = sanitizeRoomId(roomId);
     const url = new URL(window.location.href);
     if (clean === DEFAULT_ROOM_ID) {
         url.searchParams.delete('sala');
     } else {
         url.searchParams.set('sala', clean);
+    }
+    if (readOnly) {
+        url.searchParams.set('view', '1');
+    } else {
+        url.searchParams.delete('view');
     }
     return url.toString();
 }

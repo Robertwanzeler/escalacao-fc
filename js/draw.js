@@ -1,5 +1,7 @@
+import { calcPlayerAvg, getActiveModality, getActiveSlots, getPlayerSkills } from './state.js';
+
 // =========================================================================
-// SORTEIO EQUILIBRADO DE TIMES (TIME A vs TIME B)
+// SORTEIO EQUILIBRADO DE TIMES (TIME A vs TIME B) & MELHOR TIME
 // =========================================================================
 
 /**
@@ -125,4 +127,144 @@ export function formatDrawForWhatsApp(result, teamName = 'Pelada') {
         `🔵 *TIME B* (Média: ${result.avgB.toFixed(1)}★)`,
         ...result.teamB.map(formatLine)
     ].join('\n');
+}
+
+function mapSlotToCategory(role) {
+    if (role === 'GOL') return 'GOL';
+    if (['ZAG', 'LE', 'LD', 'FIX', 'ALA'].includes(role)) return 'DEF';
+    if (['ATA', 'PE', 'PD', 'PIV'].includes(role)) return 'ATA';
+    return 'MEI';
+}
+
+/**
+ * Escala automaticamente os melhores jogadores disponíveis para a modalidade e formação atuais.
+ * Preserva todos os jogadores (não escolhidos vão para o banco de reservas).
+ */
+export function autoPickBestLineup(state) {
+    const mod = getActiveModality(state);
+    const slots = getActiveSlots(state);
+    const activeCount = mod.count;
+
+    // Reúne todos os jogadores únicos (titulares + reservas)
+    const pool = [];
+    (state.starters || []).forEach((p, idx) => {
+        if (!p || !p.name) return;
+        const origRole = idx === 0 ? 'GOL' : mapSlotToCategory(slots[idx]?.role || 'MEI');
+        pool.push({
+            id: `s-${idx}-${Date.now()}`,
+            name: p.name,
+            number: p.number || (idx + 1),
+            isGk: Boolean(p.isGk || idx === 0),
+            prefRole: origRole,
+            isCaptain: Boolean(p.isCaptain),
+            skillsOutfield: getPlayerSkills(p, false),
+            skillsGk: getPlayerSkills(p, true)
+        });
+    });
+
+    (state.reserves || []).forEach((r, idx) => {
+        if (!r || !r.name) return;
+        const prefRole = ['GOL', 'DEF', 'MEI', 'ATA'].includes(r.prefRole) ? r.prefRole : 'MEI';
+        pool.push({
+            id: r.id || `r-${idx}-${Date.now()}`,
+            name: r.name,
+            number: r.number || (12 + idx),
+            isGk: prefRole === 'GOL',
+            prefRole,
+            isCaptain: false,
+            skillsOutfield: getPlayerSkills(r, false),
+            skillsGk: getPlayerSkills(r, true)
+        });
+    });
+
+    if (pool.length === 0) return state;
+
+    const chosen = new Set();
+    const newStarters = Array(11).fill(null);
+
+    // 1. Slot 0 (Goleiro): prioriza quem já é GOL, depois maior média de goleiro
+    let bestGkIdx = -1;
+    let bestGkScore = -1;
+    pool.forEach((p, idx) => {
+        const gkAvg = calcPlayerAvg(p, true);
+        const score = gkAvg + (p.isGk || p.prefRole === 'GOL' ? 5 : 0);
+        if (score > bestGkScore) {
+            bestGkScore = score;
+            bestGkIdx = idx;
+        }
+    });
+
+    if (bestGkIdx >= 0) {
+        const gk = pool[bestGkIdx];
+        chosen.add(bestGkIdx);
+        newStarters[0] = {
+            name: gk.name,
+            number: gk.number,
+            isGk: true,
+            isCaptain: gk.isCaptain,
+            skillsOutfield: gk.skillsOutfield,
+            skillsGk: gk.skillsGk
+        };
+    }
+
+    // 2. Slots de linha (1 .. activeCount - 1)
+    for (let sIdx = 1; sIdx < activeCount; sIdx++) {
+        const slotCat = mapSlotToCategory(slots[sIdx]?.role || 'MEI');
+        let bestIdx = -1;
+        let bestScore = -1;
+
+        pool.forEach((p, idx) => {
+            if (chosen.has(idx)) return;
+            const outAvg = calcPlayerAvg(p, false);
+            const roleBonus = p.prefRole === slotCat ? 0.35 : (p.isGk ? -1.5 : 0);
+            const score = outAvg + roleBonus;
+            if (score > bestScore) {
+                bestScore = score;
+                bestIdx = idx;
+            }
+        });
+
+        if (bestIdx >= 0) {
+            const picked = pool[bestIdx];
+            chosen.add(bestIdx);
+            newStarters[sIdx] = {
+                name: picked.name,
+                number: picked.number,
+                isGk: false,
+                isCaptain: picked.isCaptain,
+                skillsOutfield: picked.skillsOutfield,
+                skillsGk: picked.skillsGk
+            };
+        }
+    }
+
+    // Garante no máximo 1 capitão nos titulares
+    let hasCap = false;
+    newStarters.forEach((p) => {
+        if (!p) return;
+        if (p.isCaptain) {
+            if (hasCap) p.isCaptain = false;
+            else hasCap = true;
+        }
+    });
+
+    // 3. Todos os demais vão para reservas
+    const newReserves = pool
+        .filter((_, idx) => !chosen.has(idx))
+        .map((p, i) => ({
+            id: p.id || `res-${Date.now()}-${i}`,
+            name: p.name,
+            number: p.number,
+            prefRole: p.prefRole || (p.isGk ? 'GOL' : 'MEI'),
+            isGk: p.prefRole === 'GOL',
+            isCaptain: false,
+            skillsOutfield: p.skillsOutfield,
+            skillsGk: p.skillsGk
+        }));
+
+    return {
+        ...state,
+        starters: newStarters,
+        reserves: newReserves
+    };
 }

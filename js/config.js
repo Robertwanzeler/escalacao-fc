@@ -267,3 +267,20 @@ export const JERSEY_THEMES = {
         stripeColor: '#f8fafc'
     }
 };
+
+export const PITCH_SURFACES = {
+    auto: { id: 'auto', label: 'Automático' },
+    stadium: { id: 'stadium', label: 'Estádio' },
+    society: { id: 'society', label: 'Society' },
+    'futsal-blue': { id: 'futsal-blue', label: 'Quadra Azul' },
+    'futsal-wood': { id: 'futsal-wood', label: 'Quadra Madeira' }
+};
+
+export const TEAM_CRESTS = {
+    shield: { id: 'shield', label: 'Escudo', symbol: '🛡' },
+    star: { id: 'star', label: 'Estrela', symbol: '★' },
+    crown: { id: 'crown', label: 'Coroa', symbol: '♛' },
+    bolt: { id: 'bolt', label: 'Raio', symbol: '⚡' },
+    ball: { id: 'ball', label: 'Bola', symbol: '⚽' },
+    flame: { id: 'flame', label: 'Fogo', symbol: '🔥' }
+};

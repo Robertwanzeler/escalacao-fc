@@ -18,6 +18,7 @@
             <div class="header-top">
                 <div class="team-meta">
                     <div class="team-name-row">
+                        <span id="teamCrestBadge" class="team-crest-badge" title="Escudo do time">🛡</span>
                         <input
                             type="text"
                             id="teamNameInput"
@@ -82,6 +83,10 @@
             <div class="formation-bar" id="formationBar" role="group" aria-label="Formação tática"></div>
         </header>
 
+        <div id="readOnlyBanner" class="readonly-banner" style="display:none;">
+            <span>Modo Somente Leitura (Visualização)</span>
+        </div>
+
         <!-- CONTEÚDO DAS ABAS -->
         <main class="app-main">
             <!-- ABA 1: CAMPO -->
@@ -98,7 +103,10 @@
                         <div class="pitch-line pitch-goal-bottom"></div>
                         <div id="pitchPlayers"></div>
                     </div>
-                    <p class="pitch-hint">Toque para editar • Arraste um jogador sobre outro para trocar de posição</p>
+                    <div class="pitch-actions-bar">
+                        <button type="button" id="btnAutoBest" class="btn-auto-best">✨ Melhor Time</button>
+                        <span class="pitch-hint">Toque para editar • Arraste para trocar</span>
+                    </div>
                 </div>
             </section>
 
@@ -144,7 +152,77 @@
                 </div>
             </section>
 
-            <!-- ABA 4: ELENCO COMPLETO -->
+            <!-- ABA 4: MODO JOGO & RANKING -->
+            <section id="view-match" class="tab-view">
+                <div class="list-container">
+                    <!-- CRONÔMETRO -->
+                    <div class="match-card">
+                        <div class="section-header" style="margin-top:0;">
+                            <span class="section-title">Cronômetro</span>
+                            <div class="inline-actions" id="timerPresets">
+                                <button type="button" class="btn-mini" data-timer-min="7">7m</button>
+                                <button type="button" class="btn-mini active" data-timer-min="10">10m</button>
+                                <button type="button" class="btn-mini" data-timer-min="15">15m</button>
+                                <button type="button" class="btn-mini" data-timer-min="20">20m</button>
+                            </div>
+                        </div>
+                        <div id="matchTimerDisplay" class="timer-display">10:00</div>
+                        <div class="timer-controls">
+                            <button type="button" id="btnTimerToggle" class="btn-save">Iniciar</button>
+                            <button type="button" id="btnTimerReset" class="btn-secondary">Zerar</button>
+                            <button type="button" id="btnWhistle" class="btn-secondary" title="Tocar apito">Apitar</button>
+                        </div>
+                    </div>
+
+                    <!-- PLACAR -->
+                    <div class="match-card">
+                        <div class="section-header" style="margin-top:0;">
+                            <span class="section-title">Placar da Partida</span>
+                            <button type="button" id="btnResetMatch" class="btn-mini">Nova Partida</button>
+                        </div>
+                        <div class="scoreboard-grid">
+                            <div class="score-team-box">
+                                <span class="score-team-name" style="color:#34d399;">Time A</span>
+                                <span id="scoreAVal" class="score-num">0</span>
+                                <div class="score-btns">
+                                    <button type="button" class="btn-mini" data-score-team="A" data-score-delta="-1">-1</button>
+                                    <button type="button" class="btn-primary-sm" data-score-team="A" data-score-delta="1">+ Gol</button>
+                                </div>
+                            </div>
+                            <div class="score-vs">×</div>
+                            <div class="score-team-box">
+                                <span class="score-team-name" style="color:#60a5fa;">Time B</span>
+                                <span id="scoreBVal" class="score-num">0</span>
+                                <div class="score-btns">
+                                    <button type="button" class="btn-mini" data-score-team="B" data-score-delta="-1">-1</button>
+                                    <button type="button" class="btn-primary-sm" data-score-team="B" data-score-delta="1">+ Gol</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="matchGoalLog" class="goal-log"></div>
+                    </div>
+
+                    <!-- RANKING DA PELADA -->
+                    <div class="match-card">
+                        <div class="section-header" style="margin-top:0;">
+                            <span class="section-title">Ranking da Pelada</span>
+                            <div class="inline-actions" id="rankingSortBar">
+                                <button type="button" class="btn-mini active" data-rank-sort="mvp">MVP</button>
+                                <button type="button" class="btn-mini" data-rank-sort="goals">Gols</button>
+                                <button type="button" class="btn-mini" data-rank-sort="assists">Assist.</button>
+                                <button type="button" class="btn-mini" data-rank-sort="games">Jogos</button>
+                            </div>
+                        </div>
+                        <div id="rankingList" class="ranking-list"></div>
+                        <div class="danger-zone" style="margin-top:4px;">
+                            <button type="button" id="btnAddPresence" class="btn-outline-muted">+ Presença Hoje</button>
+                            <button type="button" id="btnResetRanking" class="btn-outline-danger">Zerar Ranking</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ABA 5: ELENCO COMPLETO -->
             <section id="view-squad" class="tab-view">
                 <div class="list-container">
                     <div class="section-header">
@@ -204,6 +282,15 @@
                     <line x1="4" y1="4" x2="9" y2="9"/>
                 </svg>
                 <span>Sorteio</span>
+            </button>
+
+            <button type="button" class="nav-item" data-tab="match">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="13" r="8"/>
+                    <path d="M12 9v4l2 2"/>
+                    <path d="M9 2h6"/>
+                </svg>
+                <span>Jogo</span>
             </button>
 
             <button type="button" class="nav-item" data-tab="squad">
@@ -316,7 +403,11 @@
                 </div>
 
                 <button type="button" id="btnCopyRoomLink" class="btn-save" style="width:100%;">
-                    Copiar Link da Sala (WhatsApp)
+                    Copiar Link da Sala (Edição)
+                </button>
+
+                <button type="button" id="btnCopyReadOnlyLink" class="btn-secondary" style="width:100%;">
+                    Copiar Link Somente Leitura (Grupo)
                 </button>
 
                 <div class="field-group">
@@ -334,19 +425,58 @@
         </div>
     </div>
 
-    <!-- BOTTOM SHEET: COR DO UNIFORME -->
+    <!-- BOTTOM SHEET: VISUAL DO TIME (UNIFORME, PISO E ESCUDO) -->
     <div id="jerseySheet" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="jerseySheetTitle">
         <div class="sheet-panel">
             <div class="sheet-handle"></div>
             <div class="sheet-header">
                 <div>
-                    <div id="jerseySheetTitle" class="sheet-title">Cor do Uniforme</div>
-                    <div class="sheet-subtitle">Escolha as cores das camisas de linha</div>
+                    <div id="jerseySheetTitle" class="sheet-title">Visual do Time</div>
+                    <div class="sheet-subtitle">Personalize uniforme, piso e escudo</div>
                 </div>
                 <button type="button" class="sheet-close" data-close="jerseySheet" aria-label="Fechar">×</button>
             </div>
             <div class="sheet-body">
-                <div id="jerseyOptionsGrid" class="jersey-grid"></div>
+                <div class="field-group">
+                    <span class="field-label">Uniforme</span>
+                    <div id="jerseyOptionsGrid" class="jersey-grid"></div>
+                </div>
+                <div class="field-group">
+                    <span class="field-label">Piso / Quadra</span>
+                    <div id="surfaceOptionsGrid" class="jersey-grid"></div>
+                </div>
+                <div class="field-group">
+                    <span class="field-label">Escudo do Time</span>
+                    <div id="crestOptionsGrid" class="crest-grid"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BOTTOM SHEET: REGISTRAR GOL -->
+    <div id="goalSheet" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="goalSheetTitle">
+        <div class="sheet-panel">
+            <div class="sheet-handle"></div>
+            <div class="sheet-header">
+                <div>
+                    <div id="goalSheetTitle" class="sheet-title">Registrar Gol</div>
+                    <div id="goalSheetSubtitle" class="sheet-subtitle">Time A</div>
+                </div>
+                <button type="button" class="sheet-close" data-close="goalSheet" aria-label="Fechar">×</button>
+            </div>
+            <div class="sheet-body">
+                <div class="field-group">
+                    <label class="field-label" for="selectGoalScorer">Quem fez o gol?</label>
+                    <select id="selectGoalScorer" class="field-input"></select>
+                </div>
+                <div class="field-group">
+                    <label class="field-label" for="selectGoalAssist">Assistência (opcional)</label>
+                    <select id="selectGoalAssist" class="field-input"></select>
+                </div>
+            </div>
+            <div class="sheet-footer">
+                <button type="button" class="btn-secondary" data-close="goalSheet">Cancelar</button>
+                <button type="button" id="btnSaveGoal" class="btn-save">Confirmar Gol</button>
             </div>
         </div>
     </div>
