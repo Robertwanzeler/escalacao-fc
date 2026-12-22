@@ -348,28 +348,31 @@ export function autoPickMixedLineup(state) {
         };
     }
 
-    // 2. Jogadores de linha: prioriza promover reservas de linha e mescla fortes + médios
+    // 2. Jogadores de linha: prioriza promover reservas de linha e mantém goleiros extras no banco
     const neededOutfield = Math.max(0, activeCount - 1);
-    const outfieldPool = pool
+    const available = pool
         .map((p, idx) => ({ p, idx, avg: calcPlayerAvg(p, false) }))
         .filter(item => !chosen.has(item.idx));
 
-    const reserveOutfield = outfieldPool
-        .filter(item => item.p.fromReserve && !item.p.isGk)
+    const linePlayers = available.filter(item => !item.p.isGk && item.p.prefRole !== 'GOL');
+    const extraGks = available.filter(item => item.p.isGk || item.p.prefRole === 'GOL');
+
+    const reserveOutfield = linePlayers
+        .filter(item => item.p.fromReserve)
         .sort(() => Math.random() - 0.5);
 
-    const starterOutfield = outfieldPool
-        .filter(item => !item.p.fromReserve || item.p.isGk)
+    const starterOutfield = linePlayers
+        .filter(item => !item.p.fromReserve)
         .sort((a, b) => (b.avg + (Math.random() - 0.5) * 1.4) - (a.avg + (Math.random() - 0.5) * 1.4));
 
-    // Mescla: pega parte dos reservas de linha (até metade das vagas ou todos os disponíveis) + metade alternada de fortes/médios
+    // Mescla: pega parte dos reservas de linha + metade alternada de fortes/médios
     const selectedLine = [];
     const maxFromReserve = Math.min(reserveOutfield.length, Math.max(1, Math.ceil(neededOutfield / 2)));
     for (let i = 0; i < maxFromReserve && selectedLine.length < neededOutfield; i++) {
         selectedLine.push(reserveOutfield[i]);
     }
 
-    // Completa alternando entre topo e meio/base dos restantes para manter força intermediária
+    // Completa alternando entre topo e meio/base dos restantes de linha
     const remaining = [
         ...reserveOutfield.slice(maxFromReserve),
         ...starterOutfield
@@ -385,6 +388,11 @@ export function autoPickMixedLineup(state) {
             selectedLine.push(remaining[right--]);
         }
         pickTop = !pickTop;
+    }
+
+    // Só usa goleiros sobressalentes se realmente faltarem jogadores de linha
+    for (let i = 0; i < extraGks.length && selectedLine.length < neededOutfield; i++) {
+        selectedLine.push(extraGks[i]);
     }
 
     // Aloca nos slots combinando melhor posição (DEF, MEI, ATA)
