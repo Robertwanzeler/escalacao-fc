@@ -39,6 +39,7 @@ import {
 
     let currentRoomId = getRoomIdFromUrl();
     const isReadOnly = isReadOnlyFromUrl();
+    let activeTab = 'pitch';
     let state = loadLocalState(currentRoomId);
     let userProfile = loadUserProfile();
     let editingContext = null;
@@ -369,24 +370,21 @@ import {
     }
 
     function renderTacticOverlay() {
-        const arrows = [...(state.tacticArrows || [])];
-        if (arrowDraft) arrows.push(arrowDraft);
-
-        const markerDef = `
-            <defs>
-                <marker id="tacticArrowHead" markerWidth="4" markerHeight="4" refX="2.8" refY="2" orient="auto">
-                    <polygon points="0 0, 4 2, 0 4" fill="#fbbf24"/>
-                </marker>
-            </defs>
-        `;
-        const linesHtml = arrows.map(a => `
+        const linesHtml = (state.tacticArrows || []).map(a => `
             <line x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}"
                   stroke="${a.color || '#fbbf24'}" stroke-width="1.2"
                   stroke-dasharray="2.2 1.4" stroke-linecap="round"
                   marker-end="url(#tacticArrowHead)"/>
         `).join('');
 
-        el.tacticOverlay.innerHTML = markerDef + linesHtml;
+        const draftHtml = arrowDraft
+            ? `<line id="tacticDraftLine" x1="${arrowDraft.x1}" y1="${arrowDraft.y1}" x2="${arrowDraft.x2}" y2="${arrowDraft.y2}"
+                  stroke="${arrowDraft.color || '#fbbf24'}" stroke-width="1.2"
+                  stroke-dasharray="2.2 1.4" stroke-linecap="round"
+                  marker-end="url(#tacticArrowHead)"/>`
+            : '';
+
+        el.tacticOverlay.innerHTML = markerDef + linesHtml + draftHtml;
         el.tacticOverlay.classList.toggle('drawing-mode', tacticMode && tacticTool === 'arrow');
         el.tacticBall.style.display = tacticMode ? 'flex' : 'none';
         el.tacticBall.style.left = `${ballPos.x}%`;
@@ -718,16 +716,21 @@ import {
         }
     }
 
+    function renderActiveTab() {
+        if (activeTab === 'pitch') renderPitch();
+        else if (activeTab === 'reserves') renderReserves();
+        else if (activeTab === 'draw') renderDraw();
+        else if (activeTab === 'match') {
+            renderMatch();
+            renderRanking();
+        } else if (activeTab === 'squad') renderSquad();
+    }
+
     function renderAll() {
         applyJerseyTheme();
         renderHeaderProfile();
         renderHeader();
-        renderPitch();
-        renderReserves();
-        renderDraw();
-        renderMatch();
-        renderRanking();
-        renderSquad();
+        renderActiveTab();
     }
 
     // =========================================================================
@@ -1340,6 +1343,8 @@ import {
             node,
             startX: e.clientX,
             startY: e.clientY,
+            pitchRect: el.pitchContainer.getBoundingClientRect(),
+            rafPending: false,
             moved: false,
             targetNode: null
         };
@@ -1350,32 +1355,40 @@ import {
         if (!dragState) return;
         const dx = e.clientX - dragState.startX;
         const dy = e.clientY - dragState.startY;
-        const dist = Math.hypot(dx, dy);
 
-        if (!dragState.moved && dist >= 10) {
+        if (!dragState.moved && Math.hypot(dx, dy) >= 10) {
             dragState.moved = true;
             dragState.node.classList.add('is-dragging');
         }
 
         if (dragState.moved) {
-            const rect = el.pitchContainer.getBoundingClientRect();
-            const pctX = Math.max(6, Math.min(94, ((e.clientX - rect.left) / rect.width) * 100));
-            const pctY = Math.max(8, Math.min(92, ((e.clientY - rect.top) / rect.height) * 100));
-            dragState.node.style.left = `${pctX}%`;
-            dragState.node.style.top = `${pctY}%`;
-            dragState.lastX = pctX;
-            dragState.lastY = pctY;
+            dragState.lastClientX = e.clientX;
+            dragState.lastClientY = e.clientY;
+            if (dragState.rafPending) return;
+            dragState.rafPending = true;
 
-            if (!(tacticMode && tacticTool === 'move')) {
-                const target = findDropTargetNode(e.clientX, e.clientY, dragState.index);
-                if (dragState.targetNode && dragState.targetNode !== target) {
-                    dragState.targetNode.classList.remove('drag-target');
+            requestAnimationFrame(() => {
+                if (!dragState) return;
+                dragState.rafPending = false;
+                const rect = dragState.pitchRect;
+                const pctX = Math.max(6, Math.min(94, ((dragState.lastClientX - rect.left) / rect.width) * 100));
+                const pctY = Math.max(8, Math.min(92, ((dragState.lastClientY - rect.top) / rect.height) * 100));
+                dragState.node.style.left = `${pctX}%`;
+                dragState.node.style.top = `${pctY}%`;
+                dragState.lastX = pctX;
+                dragState.lastY = pctY;
+
+                if (!(tacticMode && tacticTool === 'move')) {
+                    const target = findDropTargetNode(dragState.lastClientX, dragState.lastClientY, dragState.index);
+                    if (dragState.targetNode && dragState.targetNode !== target) {
+                        dragState.targetNode.classList.remove('drag-target');
+                    }
+                    if (target) {
+                        target.classList.add('drag-target');
+                    }
+                    dragState.targetNode = target;
                 }
-                if (target) {
-                    target.classList.add('drag-target');
-                }
-                dragState.targetNode = target;
-            }
+            });
         }
     });
 
@@ -1446,7 +1459,13 @@ import {
         const pt = getPitchCoords(e.clientX, e.clientY);
         arrowDraft.x2 = pt.x;
         arrowDraft.y2 = pt.y;
-        renderTacticOverlay();
+        const draftLine = document.getElementById('tacticDraftLine');
+        if (draftLine) {
+            draftLine.setAttribute('x2', String(pt.x));
+            draftLine.setAttribute('y2', String(pt.y));
+        } else {
+            renderTacticOverlay();
+        }
     });
 
     function finishArrow(cancelled = false) {
@@ -1579,9 +1598,10 @@ import {
     // Navegação inferior
     document.querySelectorAll('.nav-item').forEach(btn => {
         btn.addEventListener('click', () => {
-            const tab = btn.dataset.tab;
+            activeTab = btn.dataset.tab;
             document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b === btn));
-            document.querySelectorAll('.tab-view').forEach(v => v.classList.toggle('active', v.id === `view-${tab}`));
+            document.querySelectorAll('.tab-view').forEach(v => v.classList.toggle('active', v.id === `view-${activeTab}`));
+            renderActiveTab();
         });
     });
 

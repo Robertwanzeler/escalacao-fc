@@ -45,8 +45,8 @@ export function createCloudSync({ getLocalState, onRemoteState, onStatus }) {
                     const remoteTs = Number(remoteData?.updatedAt) || 0;
                     const localTs = Number(localState?.updatedAt) || 0;
 
-                    // Protege edições offline mais recentes, mas sempre aplica dados da nuvem quando localTs === 0 (template padrão)
-                    if (localTs === 0 || remoteTs >= localTs) {
+                    // Protege edições offline mais recentes e evita re-renderizar eco da própria escrita (remoteTs === localTs)
+                    if (localTs === 0 || remoteTs > localTs) {
                         onRemoteState(remoteData);
                     }
                     emitStatus('online', 'Online');
