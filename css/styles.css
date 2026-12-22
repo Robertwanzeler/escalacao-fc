@@ -1128,8 +1128,23 @@ button {
     grid-template-columns: repeat(5, 1fr);
     background: linear-gradient(180deg, rgba(14, 22, 38, 0.96) 0%, rgba(9, 14, 26, 0.98) 100%);
     border-top: 1px solid rgba(148, 163, 184, 0.16);
-    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    padding: 6px 6px 4px;
     z-index: 10;
+}
+
+.app-credit {
+    flex-shrink: 0;
+    text-align: center;
+    font-size: 10px;
+    color: var(--text-muted);
+    background: #060a13;
+    border-top: 1px solid rgba(148, 163, 184, 0.08);
+    padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px));
+}
+
+.app-credit strong {
+    color: #34d399;
+    font-weight: 800;
 }
 
 .nav-item {
