@@ -1857,7 +1857,7 @@ import {
         cloudSync.saveCloudProfile(userProfile);
         hideSheet(el.newTeamSheet);
         switchToRoom(newRoomId);
-        cloudSync.pushNow(newState);
+        cloudSync.pushNow(newState, newRoomId);
         setActiveTab('pitch');
     });
 
@@ -1891,7 +1891,14 @@ import {
 
         const linkBtn = e.target.closest('[data-team-link]');
         if (linkBtn) {
-            copyTextToClipboard(buildRoomShareUrl(linkBtn.dataset.teamLink, { readOnly: false }), 'Link do time copiado!');
+            const rid = linkBtn.dataset.teamLink;
+            const targetState = rid === currentRoomId ? state : loadLocalState(rid);
+            if (!isReadOnly) {
+                cloudSync.pushNow(targetState, rid).then((r) => {
+                    if (!r?.ok) showToast('Aviso: não foi possível sincronizar na nuvem');
+                });
+            }
+            copyTextToClipboard(buildRoomShareUrl(rid, { readOnly: false }), 'Link do time copiado!');
             return;
         }
 
@@ -1910,7 +1917,7 @@ import {
             userProfile = addSavedRoom(userProfile, newId, copyName);
             cloudSync.saveCloudProfile(userProfile);
             switchToRoom(newId);
-            cloudSync.pushNow(cloned);
+            cloudSync.pushNow(cloned, newId);
             setActiveTab('pitch');
             return;
         }
@@ -1959,7 +1966,7 @@ import {
             userProfile = addSavedRoom(userProfile, newId, baseName);
             cloudSync.saveCloudProfile(userProfile);
             switchToRoom(newId);
-            cloudSync.pushNow(cloned);
+            cloudSync.pushNow(cloned, newId);
             setActiveTab('pitch');
             showToast('Time copiado para Meus Times!');
             return;
@@ -1992,6 +1999,15 @@ import {
         if (!target) {
             showToast('Digite o @apelido do amigo');
             return;
+        }
+        const rid = shareTargetContext.roomId;
+        const targetState = rid === currentRoomId ? state : loadLocalState(rid);
+        if (!isReadOnly) {
+            const pushed = await cloudSync.pushNow(targetState, rid);
+            if (!pushed?.ok) {
+                showToast('Sem conexão para salvar jogadores na nuvem');
+                return;
+            }
         }
         const res = await cloudSync.shareTeamWithProfile({
             targetHandle: target,
@@ -2273,10 +2289,18 @@ import {
 
     // Salas & Compartilhamento
     el.btnShareRoom.addEventListener('click', openRoomSheet);
-    el.btnCopyRoomLink.addEventListener('click', () => {
+    el.btnCopyRoomLink.addEventListener('click', async () => {
+        if (!isReadOnly) {
+            const pushed = await cloudSync.pushNow(state, currentRoomId);
+            if (!pushed?.ok) showToast('Aviso: não foi possível sincronizar na nuvem');
+        }
         copyTextToClipboard(buildRoomShareUrl(currentRoomId, { readOnly: false }), 'Link de edição copiado!');
     });
-    el.btnCopyReadOnlyLink.addEventListener('click', () => {
+    el.btnCopyReadOnlyLink.addEventListener('click', async () => {
+        if (!isReadOnly) {
+            const pushed = await cloudSync.pushNow(state, currentRoomId);
+            if (!pushed?.ok) showToast('Aviso: não foi possível sincronizar na nuvem');
+        }
         copyTextToClipboard(buildRoomShareUrl(currentRoomId, { readOnly: true }), 'Link somente leitura copiado!');
     });
     el.btnJoinRoom.addEventListener('click', () => {

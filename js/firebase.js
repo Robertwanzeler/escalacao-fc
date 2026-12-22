@@ -125,21 +125,33 @@ export function createCloudSync({ getLocalState, onRemoteState, onStatus, onRead
         return init(currentRoomId);
     }
 
-    function pushNow(state) {
+    async function pushNow(state, roomId = currentRoomId) {
         clearTimeout(debounceTimer);
-        if (!cloudReady || !cloudDocRef || !fsMod) return;
+        const connected = await ensureConnected();
+        if (!connected || !cloudDb || !fsMod) {
+            emitStatus('', 'Salvo local');
+            return { ok: false };
+        }
+        const targetRoom = sanitizeRoomId(roomId);
+        const targetRef = fsMod.doc(cloudDb, 'escalacoes', targetRoom);
         emitStatus('syncing', 'Salvando...');
-        fsMod.setDoc(cloudDocRef, state)
-            .then(() => emitStatus('online', 'Online'))
-            .catch(() => emitStatus('', 'Salvo local'));
+        try {
+            const payload = JSON.parse(JSON.stringify(state));
+            await fsMod.setDoc(targetRef, payload);
+            emitStatus('online', 'Online');
+            return { ok: true };
+        } catch (err) {
+            console.warn('[Escalação FC Firebase] pushNow falhou:', err);
+            emitStatus('', 'Salvo local');
+            return { ok: false, error: err };
+        }
     }
 
-    function schedulePush(state, delayMs = 500) {
+    function schedulePush(state, delayMs = 500, roomId = currentRoomId) {
         clearTimeout(debounceTimer);
-        if (!cloudReady || !cloudDocRef || !fsMod) return;
         emitStatus('syncing', 'Digitando...');
         debounceTimer = setTimeout(() => {
-            pushNow(state);
+            pushNow(state, roomId);
         }, delayMs);
     }
 
