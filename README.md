@@ -1,6 +1,6 @@
-# Escalação FC — Mobile
+# Tática FC — Escalação & Prancheta
 
-Aplicação web mobile-first e PWA instalável para montar escalações de futebol (**Campo 11**, **Fut7** e **Futsal**), avaliar jogadores por estrelas, sortear times equilibrados e compartilhar a escalação pronta em imagem PNG no WhatsApp.
+Aplicação web mobile-first e PWA instalável para montar escalações de futebol (**Campo 11**, **Fut7** e **Futsal**), desenhar jogadas na prancheta tática, avaliar jogadores por estrelas com Carta estilo FIFA, sortear times equilibrados e compartilhar tudo no WhatsApp.
 
 Funciona 100% estaticamente no **GitHub Pages** (sem etapa de build) com persistência offline em `localStorage` e sincronização em tempo real por sala via **Firebase Firestore**.
 

@@ -4,10 +4,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#090d16">
+    <meta name="theme-color" content="#080d18">
     <meta name="description"
-        content="Monte a escalação do seu time de futebol (Campo 11, Fut7 ou Futsal), avalie jogadores por estrelas, sorteie times equilibrados e compartilhe no WhatsApp.">
-    <title>Escalação FC — Mobile</title>
+        content="Tática FC — Monte escalações de Campo 11, Fut7 ou Futsal, desenhe jogadas na prancheta tática, gere Cartas FIFA e compartilhe no WhatsApp.">
+    <title>Tática FC — Escalação &amp; Prancheta</title>
     <link rel="manifest" href="./manifest.json">
     <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="./icons/icon-192.png">
@@ -18,6 +18,17 @@
     <div class="app-shell">
         <!-- CABEÇALHO -->
         <header class="app-header">
+            <div class="brand-bar">
+                <div class="brand-logo-wrap">
+                    <img src="./icons/icon.svg" alt="Tática FC" class="brand-logo-img">
+                    <span class="brand-wordmark">TÁTICA <span>FC</span></span>
+                </div>
+                <div class="brand-status-pill">
+                    <span id="statusDot" class="status-dot online"></span>
+                    <span id="statusText">Salvo local</span>
+                </div>
+            </div>
+
             <div class="header-top">
                 <div class="team-meta">
                     <div class="team-name-row">
@@ -26,9 +37,6 @@
                             aria-label="Nome do time">
                     </div>
                     <div class="status-line">
-                        <span id="statusDot" class="status-dot online"></span>
-                        <span id="statusText">Salvo local</span>
-                        <span>•</span>
                         <button type="button" id="btnRoomChip" class="room-chip" title="Ver e criar outros times">
                             <span id="roomChipLabel">Principal</span> ▾
                         </button>

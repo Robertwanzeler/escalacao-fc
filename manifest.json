@@ -1,13 +1,13 @@
 {
-  "name": "Escalação FC — Mobile",
-  "short_name": "Escalação FC",
-  "description": "Monte a escalação do seu time (Campo 11, Fut7 ou Futsal), avalie jogadores por estrelas, sorteie times equilibrados e compartilhe no WhatsApp.",
+  "name": "Tática FC — Escalação & Prancheta",
+  "short_name": "Tática FC",
+  "description": "Monte escalações de Campo 11, Fut7 ou Futsal, desenhe jogadas na prancheta tática, gere Cartas FIFA e compartilhe no WhatsApp.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#090d16",
-  "theme_color": "#090d16",
+  "background_color": "#080d18",
+  "theme_color": "#080d18",
   "lang": "pt-BR",
   "icons": [
     {

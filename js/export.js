@@ -469,7 +469,7 @@ export async function exportLineupPng(state) {
     ctx.fillStyle = '#34d399';
     ctx.font = '800 20px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText('ESCALAÇÃO FC', W - 54, H - 44);
+    ctx.fillText('TÁTICA FC', W - 54, H - 44);
 
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('Falha ao gerar PNG');
@@ -719,7 +719,7 @@ export async function exportPlayerCardPng({ player, isGk, slotRole, state }) {
     // Rodapé
     ctx.fillStyle = '#64748b';
     ctx.font = '700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-    ctx.fillText(`${state?.teamName || 'Escalação FC'} • ESCALAÇÃO FC`, W / 2, H - 52);
+    ctx.fillText(`${state?.teamName || 'Tática FC'} • TÁTICA FC`, W / 2, H - 52);
 
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('Falha ao gerar carta PNG');
