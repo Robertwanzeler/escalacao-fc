@@ -116,7 +116,7 @@ export function getDefaultState() {
             { id: 'res-4', prefRole: 'ATA', ...makePlayerRecord({ name: 'Rodrygo', number: 17, isGk: false, skillsOutfield: { vel: 5, chu: 4, pas: 4, dri: 5, def: 2, fis: 3 } }) },
             { id: 'res-5', prefRole: 'ATA', ...makePlayerRecord({ name: 'Endrick', number: 19, isGk: false, skillsOutfield: { vel: 5, chu: 4, pas: 3, dri: 4, def: 2, fis: 5 } }) }
         ],
-        updatedAt: Date.now()
+        updatedAt: 0
     };
 }
 
@@ -185,7 +185,7 @@ export function sanitizeState(raw) {
         jerseyTheme,
         starters,
         reserves,
-        updatedAt: Number(raw.updatedAt) || Date.now()
+        updatedAt: Number(raw.updatedAt) || 0
     };
 }
 

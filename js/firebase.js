@@ -43,16 +43,20 @@ export function createCloudSync({ getLocalState, onRemoteState, onStatus }) {
                     const remoteTs = Number(remoteData?.updatedAt) || 0;
                     const localTs = Number(localState?.updatedAt) || 0;
 
-                    // Protege edições offline mais recentes contra sobrescrita por dados antigos
-                    if (remoteTs >= localTs || localTs === 0) {
+                    // Protege edições offline mais recentes, mas sempre aplica dados da nuvem quando localTs === 0 (template padrão)
+                    if (localTs === 0 || remoteTs >= localTs) {
                         onRemoteState(remoteData);
                     }
                     emitStatus('online', 'Online');
                 } else {
                     const localState = getLocalState();
-                    fsMod.setDoc(cloudDocRef, localState)
-                        .then(() => emitStatus('online', 'Online'))
-                        .catch(() => emitStatus('', 'Salvo local'));
+                    if ((Number(localState?.updatedAt) || 0) > 0) {
+                        fsMod.setDoc(cloudDocRef, localState)
+                            .then(() => emitStatus('online', 'Online'))
+                            .catch(() => emitStatus('', 'Salvo local'));
+                    } else {
+                        emitStatus('online', 'Online');
+                    }
                 }
             },
             () => {
